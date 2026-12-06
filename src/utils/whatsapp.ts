@@ -21,7 +21,7 @@ export function buildWhatsAppUrl(rawPhone: string | undefined, message: string):
 }
 
 export function buildMemberApprovedWhatsAppMessage(memberName: string): string {
-  return `Merhaba ${memberName}, ŞIHLI üyeliğiniz yönetici tarafından onaylanmıştır. Uygulamayı açarak hemen giriş yapabilirsiniz.`;
+  return `Merhaba ${memberName}, Şıhlı Yardımlaşma ve Dayanışma Derneği üyeliğiniz yönetici tarafından onaylanmıştır. Uygulamayı açarak hemen giriş yapabilirsiniz.`;
 }
 
 export function buildSupportReportWhatsAppMessage(context?: {
@@ -30,7 +30,7 @@ export function buildSupportReportWhatsAppMessage(context?: {
   statusLabel?: string;
 }): string {
   const lines = [
-    'Merhaba ŞIHLI Yetkilisi, uygulama üzerinden bir sorun bildirmek istiyorum.',
+    'Merhaba Şıhlı Yardımlaşma ve Dayanışma Derneği Yetkilisi, uygulama üzerinden bir sorun bildirmek istiyorum.',
   ];
   if (context?.fullName) {
     lines.push(`Ad Soyad: ${context.fullName}`);

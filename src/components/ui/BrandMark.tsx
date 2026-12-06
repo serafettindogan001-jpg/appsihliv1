@@ -18,7 +18,7 @@ export function SihliCrestLogo({
     return (
       <img
         src={ASSOCIATION_LOGO_PATH}
-        alt="ŞIHLI Logosu"
+        alt="Şıhlı Yardımlaşma ve Dayanışma Derneği Logosu"
         className={`object-contain ${surface === 'light' ? 'mix-blend-multiply' : 'brightness-110'} ${className}`}
       />
     );
@@ -32,7 +32,7 @@ export function SihliCrestLogo({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         className={`shrink-0 ${className}`}
-        aria-label="ŞIHLI Logosu"
+        aria-label="Şıhlı Yardımlaşma ve Dayanışma Derneği Logosu"
       >
         <path
           d="M66.2 14.5A36.5 36.5 0 1 0 82.8 66.2A29.5 29.5 0 1 1 66.2 14.5Z"
@@ -66,7 +66,7 @@ export function SihliCrestLogo({
     <div className={`overflow-hidden flex items-center justify-center shrink-0 ${className}`}>
       <img
         src={ASSOCIATION_LOGO_PATH}
-        alt="ŞIHLI Logosu"
+        alt="Şıhlı Yardımlaşma ve Dayanışma Derneği Logosu"
         className="w-full h-full object-cover object-[50%_24%] scale-[1.52] mix-blend-multiply"
       />
     </div>

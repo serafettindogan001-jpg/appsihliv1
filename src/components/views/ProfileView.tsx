@@ -668,7 +668,7 @@ export function ProfileView({
                     if (perm === 'granted') {
                       await dispatchPhoneNotification({
                         id: `perm-ok-${Date.now()}`,
-                        title: 'ŞIHLI Bildirimleri Aktif',
+                        title: 'Şıhlı Yardımlaşma ve Dayanışma Derneği Bildirimleri Aktif',
                         body: 'Duyuru, taziye ve form yanıtları artık telefon bildirim ekranınıza gelecek.',
                         targetTab: 'home',
                       });

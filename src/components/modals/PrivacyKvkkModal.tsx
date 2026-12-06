@@ -53,7 +53,7 @@ export function PrivacyKvkkModal({ open, onClose }: PrivacyKvkkModalProps) {
               1. Veri Sorumlusu
             </h3>
             <p>
-              Bu mobil ve web uygulaması, <strong>ŞIHLI</strong> tarafından
+              Bu mobil ve web uygulaması, <strong>Şıhlı Yardımlaşma ve Dayanışma Derneği</strong> tarafından
               üyelerimiz arasındaki iletişimi, duyuru paylaşımını, yardımlaşma faaliyetlerini ve kültürel
               etkinlikleri yürütmek amacıyla sunulmaktadır.
             </p>

@@ -93,8 +93,8 @@ export function AppShell({
             className="flex items-center gap-3 px-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#981F35] rounded-xl cursor-pointer"
           >
             <SihliCrestLogo surface={isDark ? 'dark' : 'light'} className="w-10 h-10 shrink-0" />
-            <span className="font-display text-base font-extrabold tracking-tight text-[#202124] dark:text-[#F3F4F6] leading-snug">
-              ŞIHLI
+            <span className="font-display text-[13px] font-bold tracking-tight text-[#202124] dark:text-[#F3F4F6] leading-snug">
+              Şıhlı Yardımlaşma ve Dayanışma Derneği
             </span>
           </button>
 
@@ -211,11 +211,11 @@ export function AppShell({
                 type="button"
                 onClick={() => onSelectTab('home')}
                 className="flex lg:hidden items-center gap-1.5 min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#981F35] rounded-lg cursor-pointer"
-                aria-label="ŞIHLI Ana Sayfa"
+                aria-label="Şıhlı Yardımlaşma ve Dayanışma Derneği Ana Sayfa"
               >
                 <SihliCrestLogo surface={isDark ? 'dark' : 'light'} className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
-                <span className="font-display text-sm sm:text-base font-extrabold tracking-tight text-[#202124] dark:text-[#F3F4F6] leading-none">
-                  ŞIHLI
+                <span className="font-display text-[11px] sm:text-[12.5px] font-bold tracking-tight text-[#202124] dark:text-[#F3F4F6] leading-[1.18]">
+                  Şıhlı Yardımlaşma ve Dayanışma Derneği
                 </span>
               </button>
               <div className="hidden lg:flex items-center gap-2.5">

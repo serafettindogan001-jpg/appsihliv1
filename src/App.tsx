@@ -1021,7 +1021,7 @@ export default function App() {
                 title: 'Üyeliğiniz Onaylandı!',
                 detail: `${formatPersonName(
                   session.fullName
-                )}, ŞIHLI üyeliğiniz yönetici tarafından onaylandı.`,
+                )}, Şıhlı Yardımlaşma ve Dayanışma Derneği üyeliğiniz yönetici tarafından onaylandı.`,
                 timeLabel: 'Şimdi',
                 read: false,
                 targetTab: 'home',
@@ -1038,7 +1038,7 @@ export default function App() {
           title: 'Üyeliğiniz Onaylandı!',
           body: `${formatPersonName(
             session.fullName
-          )}, ŞIHLI üyeliğiniz yönetici tarafından onaylandı.`,
+          )}, Şıhlı Yardımlaşma ve Dayanışma Derneği üyeliğiniz yönetici tarafından onaylandı.`,
           targetTab: 'home',
         });
       }
@@ -3439,7 +3439,7 @@ export default function App() {
       id: `not-welcome-${member.id}-${nowMs}`,
       title: `Hoşgeldiniz, ${formattedName}!`,
       detail:
-        'ŞIHLI üyeliğiniz onaylandı. Duyurulara, etkinliklere ve tüm üye hizmetlerine artık tam erişebilirsiniz.',
+        'Şıhlı Yardımlaşma ve Dayanışma Derneği üyeliğiniz onaylandı. Dernek duyurularına, etkinliklere ve tüm üye hizmetlerine artık tam erişebilirsiniz.',
       timeLabel: 'Şimdi',
       read: false,
       targetTab: 'home',

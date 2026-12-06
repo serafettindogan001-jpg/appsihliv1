@@ -280,8 +280,8 @@ export function getInitialSeedData() {
           },
           {
             id: 'post-2',
-            authorName: 'ŞIHLI',
-            authorLocation: 'Şıhlı Merkezi',
+            authorName: 'Şıhlı Yardımlaşma ve Dayanışma Derneği',
+            authorLocation: 'Dernek Merkezi',
             authorAvatar: null,
             content:
               'Hafta sonu dernek konağımızda büyüklerimizle çay sohbeti ve köy arşivi fotoğraflarını tasnif çalışmamız gerçekleşti. Katılan tüm gönüllülerimize teşekkür ederiz.',
@@ -795,7 +795,7 @@ export function getInitialSeedData() {
             isPublic: true,
             data: {
               foundedLabel: 'Kuruluş · 2014',
-              title: 'ŞIHLI',
+              title: 'Şıhlı Yardımlaşma ve Dayanışma Derneği',
               description:
                 'Köklerden gelen mirasımızı korumak, hemşehrilerimiz arasındaki bağları güçlendirmek, ihtiyaç sahibi ailelere ve üniversite öğrencilerimize destek sağlamak amacıyla 2014 yılında kurulmuştur.',
               address: 'Şıhlı Merkez Mahallesi, Kültür Konağı No: 4',
@@ -845,7 +845,7 @@ export function getInitialSeedData() {
             isPublic: true,
             data: {
               bankName: 'Ziraat Bankası · Adana Şubesi',
-              accountHolder: 'ŞIHLI',
+              accountHolder: 'Şıhlı Yardımlaşma ve Dayanışma Derneği',
               iban: 'TR42 0001 0012 3456 7890 1234 01',
             },
           },
@@ -997,7 +997,7 @@ export async function ensureSeededDatabase(): Promise<void> {
             dec12WeddingSeeded?: boolean;
             officialInstitutionsV1Seeded?: boolean;
             officialLogosV1Seeded?: boolean;
-            sihliNameOnlyV1Seeded?: boolean;
+            sihliRestoreFullNameV1Seeded?: boolean;
           }
         | undefined;
 
@@ -1007,7 +1007,7 @@ export async function ensureSeededDatabase(): Promise<void> {
         stateData?.dec12WeddingSeeded &&
         stateData?.officialInstitutionsV1Seeded &&
         stateData?.officialLogosV1Seeded &&
-        stateData?.sihliNameOnlyV1Seeded
+        stateData?.sihliRestoreFullNameV1Seeded
       ) {
         seededCheckedInProcess = true;
         return;
@@ -1133,12 +1133,9 @@ export async function ensureSeededDatabase(): Promise<void> {
         }
       }
 
-      if (stateData?.initialSeeded && !stateData?.sihliNameOnlyV1Seeded) {
-        const legacyNames = new Set([
-          'Şıhlı Yardımlaşma ve Dayanışma Derneği',
-          'Şıhlı Derneği',
-          'Şıhlı Dernek',
-        ]);
+      if (stateData?.initialSeeded && !stateData?.sihliRestoreFullNameV1Seeded) {
+        const shortNames = new Set(['ŞIHLI', 'Şıhlı', 'Şıhlı Derneği', 'Şıhlı Dernek']);
+        const fullName = 'Şıhlı Yardımlaşma ve Dayanışma Derneği';
         const [existingAbout] = await db
           .select()
           .from(collectionItems)
@@ -1148,11 +1145,11 @@ export async function ensureSeededDatabase(): Promise<void> {
               eq(collectionItems.docId, 'aboutConfig')
             )
           );
-        if (existingAbout && existingAbout.data && legacyNames.has(String(existingAbout.data.title || ''))) {
+        if (existingAbout && existingAbout.data && shortNames.has(String(existingAbout.data.title || ''))) {
           await db
             .update(collectionItems)
             .set({
-              data: { ...existingAbout.data, title: 'ŞIHLI' },
+              data: { ...existingAbout.data, title: fullName },
               updatedAt: new Date(),
             })
             .where(eq(collectionItems.id, existingAbout.id));
@@ -1170,22 +1167,22 @@ export async function ensureSeededDatabase(): Promise<void> {
         if (
           existingBank &&
           existingBank.data &&
-          legacyNames.has(String(existingBank.data.accountHolder || ''))
+          shortNames.has(String(existingBank.data.accountHolder || ''))
         ) {
           await db
             .update(collectionItems)
             .set({
-              data: { ...existingBank.data, accountHolder: 'ŞIHLI' },
+              data: { ...existingBank.data, accountHolder: fullName },
               updatedAt: new Date(),
             })
             .where(eq(collectionItems.id, existingBank.id));
         }
 
         const [existingPost2] = await db.select().from(posts).where(eq(posts.id, 'post-2'));
-        if (existingPost2 && legacyNames.has(existingPost2.authorName)) {
+        if (existingPost2 && shortNames.has(existingPost2.authorName)) {
           await db
             .update(posts)
-            .set({ authorName: 'ŞIHLI', authorLocation: 'Şıhlı Merkezi' })
+            .set({ authorName: fullName, authorLocation: 'Dernek Merkezi' })
             .where(eq(posts.id, 'post-2'));
         }
       }
@@ -1272,7 +1269,7 @@ export async function ensureSeededDatabase(): Promise<void> {
             dec12WeddingSeeded: true,
             officialInstitutionsV1Seeded: true,
             officialLogosV1Seeded: true,
-            sihliNameOnlyV1Seeded: true,
+            sihliRestoreFullNameV1Seeded: true,
             seededAt: new Date().toISOString(),
           },
         })
@@ -1285,7 +1282,7 @@ export async function ensureSeededDatabase(): Promise<void> {
               dec12WeddingSeeded: true,
               officialInstitutionsV1Seeded: true,
               officialLogosV1Seeded: true,
-              sihliNameOnlyV1Seeded: true,
+              sihliRestoreFullNameV1Seeded: true,
               seededAt: new Date().toISOString(),
             },
             updatedAt: new Date(),

@@ -380,8 +380,8 @@ export function AuthView({
             <SihliCrestLogo variant="full" className="w-full h-full object-cover scale-[1.24]" />
           </div>
           <div>
-            <p className="font-display text-base sm:text-lg font-extrabold tracking-tight leading-snug">
-              ŞIHLI
+            <p className="font-display text-sm sm:text-base font-bold leading-snug">
+              Şıhlı Yardımlaşma ve Dayanışma Derneği
             </p>
             <p className="text-xs text-[#C4A46B] font-medium">
               Köklerden gelen miras · Birlik &amp; Dayanışma

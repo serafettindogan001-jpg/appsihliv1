@@ -76,8 +76,8 @@ export function PendingApprovalView({
               <SihliCrestLogo variant="full" className="w-full h-full object-cover scale-[1.24]" />
             </div>
             <div className="min-w-0">
-              <p className="font-display text-sm font-extrabold tracking-tight text-[#202124] dark:text-[#F3F4F6] truncate">
-                ŞIHLI
+              <p className="font-display text-sm font-bold text-[#202124] dark:text-[#F3F4F6] truncate">
+                Şıhlı Yardımlaşma ve Dayanışma Derneği
               </p>
               <p className="text-[11px] text-[#85858B] dark:text-[#A1A5B0] truncate">
                 Üyelik Onay Alanı

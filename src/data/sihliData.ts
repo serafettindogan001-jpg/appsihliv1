@@ -114,7 +114,7 @@ export const ABB_405_OFFICIAL_URL = 'https://www.adana.bel.tr/tr/ulasim/otobus-s
 
 export const ASSOCIATION_BANK_INFO: BankTransferConfig = {
   bankName: 'Ziraat Bankası · Adana Şubesi',
-  accountHolder: 'ŞIHLI',
+  accountHolder: 'Şıhlı Yardımlaşma ve Dayanışma Derneği',
   iban: 'TR42 0001 0012 3456 7890 1234 01',
 };
 
@@ -670,8 +670,8 @@ export const INITIAL_POSTS: CommunityPost[] = [
   },
   {
     id: 'post-2',
-    authorName: 'ŞIHLI',
-    authorLocation: 'Şıhlı Merkezi',
+    authorName: 'Şıhlı Yardımlaşma ve Dayanışma Derneği',
+    authorLocation: 'Dernek Merkezi',
     content:
       'Hafta sonu dernek konağımızda büyüklerimizle çay sohbeti ve köy arşivi fotoğraflarını tasnif çalışmamız gerçekleşti. Katılan tüm gönüllülerimize teşekkür ederiz.',
     image: CULTURE_BANNER_IMAGE,
@@ -1017,7 +1017,7 @@ export const INITIAL_LUGAT: LugatEntry[] = PDF_LUGAT_ENTRIES;
 
 export const INITIAL_ABOUT_CONFIG: AboutConfig = {
   foundedLabel: 'Kuruluş · 2014',
-  title: 'ŞIHLI',
+  title: 'Şıhlı Yardımlaşma ve Dayanışma Derneği',
   description:
     'Köklerden gelen mirasımızı korumak, hemşehrilerimiz arasındaki bağları güçlendirmek, ihtiyaç sahibi ailelere ve üniversite öğrencilerimize destek sağlamak amacıyla 2014 yılında kurulmuştur.',
   address: 'Şıhlı Merkez Mahallesi, Kültür Konağı No: 4',
