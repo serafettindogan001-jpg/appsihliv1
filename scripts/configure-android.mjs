@@ -47,6 +47,40 @@ fs.writeFileSync(
   `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#FFFFFF</color>\n</resources>\n`
 );
 
+// 2b. Force Android launcher & activity app_name to ŞIHLI (even if android/ already existed)
+const stringsXmlPath = path.join(valuesDir, 'strings.xml');
+if (fs.existsSync(stringsXmlPath)) {
+  let stringsXml = fs.readFileSync(stringsXmlPath, 'utf8');
+  if (/<string\s+name="app_name">.*?<\/string>/s.test(stringsXml)) {
+    stringsXml = stringsXml.replace(
+      /<string\s+name="app_name">.*?<\/string>/s,
+      '<string name="app_name">ŞIHLI</string>'
+    );
+  } else {
+    stringsXml = stringsXml.replace(
+      '</resources>',
+      '    <string name="app_name">ŞIHLI</string>\n</resources>'
+    );
+  }
+  if (/<string\s+name="title_activity_main">.*?<\/string>/s.test(stringsXml)) {
+    stringsXml = stringsXml.replace(
+      /<string\s+name="title_activity_main">.*?<\/string>/s,
+      '<string name="title_activity_main">ŞIHLI</string>'
+    );
+  } else {
+    stringsXml = stringsXml.replace(
+      '</resources>',
+      '    <string name="title_activity_main">ŞIHLI</string>\n</resources>'
+    );
+  }
+  fs.writeFileSync(stringsXmlPath, stringsXml);
+} else {
+  fs.writeFileSync(
+    stringsXmlPath,
+    `<?xml version='1.0' encoding='utf-8'?>\n<resources>\n    <string name="app_name">ŞIHLI</string>\n    <string name="title_activity_main">ŞIHLI</string>\n    <string name="package_name">org.sihli.dernek</string>\n    <string name="custom_url_scheme">org.sihli.dernek</string>\n</resources>\n`
+  );
+}
+
 const mipmapHasBackgroundPng = [
   'mipmap-mdpi',
   'mipmap-hdpi',
@@ -522,6 +556,10 @@ if (fs.existsSync(manifestPath)) {
       'android:name=".MainActivity"\n            android:windowSoftInputMode="adjustResize"'
     );
   }
+  manifestXml = manifestXml
+    .replace(/android:label="Şıhlı Yardımlaşma ve Dayanışma Derneği"/g, 'android:label="@string/app_name"')
+    .replace(/android:label="Şıhlı Derneği"/g, 'android:label="@string/app_name"')
+    .replace(/android:label="Şıhlı Dernek"/g, 'android:label="@string/app_name"');
   fs.writeFileSync(manifestPath, manifestXml);
 }
 

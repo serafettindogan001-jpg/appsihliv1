@@ -1,4 +1,4 @@
-name: Sihli Dernegi - Android APK Kurulumu
+name: ŞIHLI - Android APK Kurulumu
 
 on:
   push:
@@ -66,14 +66,14 @@ jobs:
           sed -i 's/\r$//' kurulum-apk.sh
           chmod +x kurulum-apk.sh
           ./kurulum-apk.sh
-          test -f android/app/build/outputs/apk/debug/app-debug.apk
-          ls -lh android/app/build/outputs/apk/debug/app-debug.apk
+          test -f android/app/build/outputs/apk/debug/SIHLI.apk
+          ls -lh android/app/build/outputs/apk/debug/SIHLI.apk
 
       - name: Hazir Android APK Dosyasini Yukle
         uses: actions/upload-artifact@v4
         with:
-          name: sihli-dernegi-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: sihli-apk
+          path: android/app/build/outputs/apk/debug/SIHLI.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -82,7 +82,7 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## Sihli Dernegi Android APK Hazir"
+            echo "## ŞIHLI Android APK Hazır"
             echo "- Web paketi, gorseller (\`src/assets/image/\`) ve Android yapilandirmasi basariyla derlendi."
-            echo "- Yukaridaki **Artifacts -> sihli-dernegi-apk** bolumunden \`app-debug.apk\` dosyasini indirebilirsiniz."
+            echo "- Yukaridaki **Artifacts -> sihli-apk** bolumunden \`SIHLI.apk\` dosyasini indirebilirsiniz."
           } >> "$GITHUB_STEP_SUMMARY"

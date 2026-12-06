@@ -1,4 +1,4 @@
-# Şıhlı Yardımlaşma ve Dayanışma Derneği — Sıfırdan Android APK Kurulumu
+# ŞIHLI — Sıfırdan Android APK Kurulumu
 
 Bu depo, **GitHub Actions** veya yerel bilgisayar üzerinden sıfırdan hata vermeden **Android APK** derleyecek şekilde tüm kurulum dosyalarıyla birlikte hazırlanmıştır.
 
@@ -7,8 +7,8 @@ Bu depo, **GitHub Actions** veya yerel bilgisayar üzerinden sıfırdan hata ver
 ## 1. GitHub Üzerinden Otomatik APK Alma (Önerilen)
 
 1. Depodaki tüm dosyaları (`.github/`, `scripts/`, `src/assets/image/`, `kurulum-apk.sh`, `kurulum-apk.bat`, `.gitattributes`, `.npmrc`, `package.json`, `capacitor.config.json`) GitHub deponuza yükleyin.
-2. Kod gönderdiğinizde (veya GitHub üzerinde **Actions → Sihli Dernegi - Android APK Kurulumu → Run workflow** butonuna tıkladığınızda) kurulum otomatik başlar.
-3. İşlem tamamlandığında sayfadaki **Artifacts → sihli-dernegi-apk** bağlantısından `app-debug.apk` dosyasını indirip Android telefonunuza kurabilirsiniz.
+2. Kod gönderdiğinizde (veya GitHub üzerinde **Actions → ŞIHLI - Android APK Kurulumu → Run workflow** butonuna tıkladığınızda) kurulum otomatik başlar.
+3. İşlem tamamlandığında sayfadaki **Artifacts → sihli-apk** bağlantısından `SIHLI.apk` dosyasını indirip Android telefonunuza kurabilirsiniz.
 
 ---
 
