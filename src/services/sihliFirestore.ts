@@ -57,13 +57,16 @@ import type {
   LugatEntry,
   MemberRecord,
   NotificationPoolItem,
+  OfficialInstitutionRecord,
   OrderRecord,
   PromoSlide,
   ReportRecord,
   ScheduledNotificationRecord,
   SocialMediaConfig,
   StoreProduct,
+  SurveyPollRecord,
   UserSession,
+  VillageIssueRecord,
   VolunteerApplication,
   YouTubeConfig,
 } from '../types/sihli';
@@ -1310,7 +1313,8 @@ export async function saveCollectionDoc(
       colName === 'contactMessages' ||
       colName === 'aidRequests' ||
       colName === 'volunteers' ||
-      colName === 'reports'
+      colName === 'reports' ||
+      colName === 'villageIssues'
     ) {
       const adminRes = await apiRequest(
         `/api/admin/collection/${encodeURIComponent(colName)}/${encodeURIComponent(safeId)}`,
@@ -1644,6 +1648,90 @@ export async function updateOrderWithMirror(
   });
 }
 
+export async function voteOnSurveyRemote(
+  surveyId: string,
+  optionId: string,
+  voterKeyFallback?: string
+): Promise<{
+  ok: boolean;
+  survey?: SurveyPollRecord;
+  changed?: boolean;
+  unchanged?: boolean;
+  error?: string;
+}> {
+  return runTrackedMutation(async () => {
+    const safeId = sanitizeFirestoreId(surveyId);
+    const res = await apiRequest<{
+      ok: boolean;
+      survey?: SurveyPollRecord;
+      changed?: boolean;
+      unchanged?: boolean;
+      error?: string;
+    }>(`/api/surveys/${encodeURIComponent(safeId)}/vote`, {
+      method: 'POST',
+      body: { optionId },
+      requireToken: true,
+    });
+    if (res.ok && res.data?.survey) {
+      if (auth.currentUser && !res.data.unchanged) {
+        void setDoc(doc(db, 'surveys', safeId), stripUndefined(res.data.survey)).catch(
+          () => undefined
+        );
+      }
+      notifyPublicDataChanged();
+      return {
+        ok: true,
+        survey: res.data.survey,
+        changed: res.data.changed,
+        unchanged: res.data.unchanged,
+      };
+    }
+    if (isUnreachableApiResult(res)) {
+      try {
+        const snap = await getDoc(doc(db, 'surveys', safeId));
+        if (snap.exists()) {
+          const data = snap.data() as SurveyPollRecord;
+          if (data.status === 'closed') {
+            return { ok: false, error: 'Bu anket oylamaya kapatılmıştır.' };
+          }
+          const voterKey = voterKeyFallback || auth.currentUser?.uid || 'member-local';
+          const voterKeys = Array.isArray(data.voterKeys) ? data.voterKeys : [];
+          const prevChoices = data.voterChoices || {};
+          const prevOptionId = prevChoices[voterKey];
+          if (prevOptionId && prevOptionId === optionId) {
+            return { ok: true, survey: data, changed: false, unchanged: true };
+          }
+          const isSwitch = Boolean(prevOptionId && prevOptionId !== optionId);
+          const nextSurvey: SurveyPollRecord = {
+            ...data,
+            options: data.options.map((opt) => {
+              const votes = opt.votes || 0;
+              if (opt.id === optionId) return { ...opt, votes: votes + 1 };
+              if (isSwitch && opt.id === prevOptionId) return { ...opt, votes: Math.max(0, votes - 1) };
+              return opt;
+            }),
+            voterKeys: voterKeys.includes(voterKey) ? voterKeys : [...voterKeys, voterKey],
+            voterChoices: { ...prevChoices, [voterKey]: optionId },
+          };
+          await updateDoc(doc(db, 'surveys', safeId), {
+            options: nextSurvey.options,
+            voterKeys: nextSurvey.voterKeys,
+            voterChoices: nextSurvey.voterChoices,
+          });
+          notifyPublicDataChanged();
+          return { ok: true, survey: nextSurvey, changed: isSwitch };
+        }
+      } catch {
+        // Fallback failed
+      }
+    }
+    return {
+      ok: false,
+      error: res.error || 'Oy kaydedilemedi.',
+    };
+  });
+}
+
 export async function seedInitialFirestoreData(): Promise<void> {
   await apiRequest('/api/public/bootstrap');
 }
@@ -1679,6 +1767,9 @@ export interface FirestoreSyncCallbacks {
   onMemberSelf?: (member: MemberRecord) => void;
   onDailyNotificationConfig?: (cfg: DailyNotificationConfig) => void;
   onNotificationPool?: (items: NotificationPoolItem[]) => void;
+  onOfficialInstitutions?: (items: OfficialInstitutionRecord[]) => void;
+  onSurveys?: (items: SurveyPollRecord[]) => void;
+  onVillageIssues?: (items: VillageIssueRecord[]) => void;
 }
 
 interface BootstrapPayload {
@@ -1695,6 +1786,8 @@ interface BootstrapPayload {
   importantPhones?: ImportantPhone[];
   cultureStories?: CultureStory[];
   galleryPhotos?: GalleryPhoto[];
+  officialInstitutions?: OfficialInstitutionRecord[];
+  surveys?: SurveyPollRecord[];
   members?: MemberRecord[];
   orders?: OrderRecord[];
   eventApplications?: EventApplication[];
@@ -1703,6 +1796,7 @@ interface BootstrapPayload {
   aidRequests?: AidRequestRecord[];
   volunteers?: VolunteerApplication[];
   reports?: ReportRecord[];
+  villageIssues?: VillageIssueRecord[];
   scheduledNotifications?: ScheduledNotificationRecord[];
   settings?: {
     aboutConfig?: AboutConfig;
@@ -1725,6 +1819,7 @@ interface MemberBootstrapPayload {
     contactMessages?: ContactMessageRecord[];
     aidRequests?: AidRequestRecord[];
     volunteers?: VolunteerApplication[];
+    villageIssues?: VillageIssueRecord[];
   };
 }
 
@@ -1758,6 +1853,8 @@ async function fetchPublicBootstrapFromFirestore(
       phoneSnap,
       culSnap,
       galSnap,
+      officialSnap,
+      surveySnap,
       settingsSnap,
     ] = await Promise.all([
       getDocs(
@@ -1815,6 +1912,14 @@ async function fetchPublicBootstrapFromFirestore(
           ? collection(db, 'galleryPhotos')
           : query(collection(db, 'galleryPhotos'), where('approvalStatus', '==', 'approved'))
       ).catch(() => null),
+      getDocs(query(collection(db, 'officialInstitutions'), where('isPublic', '==', true))).catch(
+        () => null
+      ),
+      getDocs(
+        isFbAdmin
+          ? collection(db, 'surveys')
+          : query(collection(db, 'surveys'), where('isPublic', '==', true))
+      ).catch(() => null),
       getDocs(query(collection(db, 'appSettings'), where('isPublic', '==', true))).catch(
         () => null
       ),
@@ -1871,6 +1976,9 @@ async function fetchPublicBootstrapFromFirestore(
       importantPhones: phoneSnap?.docs.map((d) => d.data() as ImportantPhone) || undefined,
       cultureStories: culSnap?.docs.map((d) => d.data() as CultureStory) || undefined,
       galleryPhotos: galSnap?.docs.map((d) => d.data() as GalleryPhoto) || undefined,
+      officialInstitutions:
+        officialSnap?.docs.map((d) => d.data() as OfficialInstitutionRecord) || undefined,
+      surveys: surveySnap?.docs.map((d) => d.data() as SurveyPollRecord) || undefined,
       settings,
     };
 
@@ -1884,6 +1992,7 @@ async function fetchPublicBootstrapFromFirestore(
         aidSnap,
         volSnap,
         repSnap,
+        issueSnap,
         schedSnap,
       ] = await Promise.all([
         getDocs(collection(db, 'members')).catch(() => null),
@@ -1894,6 +2003,7 @@ async function fetchPublicBootstrapFromFirestore(
         getDocs(collection(db, 'aidRequests')).catch(() => null),
         getDocs(collection(db, 'volunteers')).catch(() => null),
         getDocs(collection(db, 'reports')).catch(() => null),
+        getDocs(collection(db, 'villageIssues')).catch(() => null),
         getDocs(collection(db, 'scheduledNotifications')).catch(() => null),
       ]);
 
@@ -1905,6 +2015,7 @@ async function fetchPublicBootstrapFromFirestore(
       payload.aidRequests = aidSnap?.docs.map((d) => d.data() as AidRequestRecord);
       payload.volunteers = volSnap?.docs.map((d) => d.data() as VolunteerApplication);
       payload.reports = repSnap?.docs.map((d) => d.data() as ReportRecord);
+      payload.villageIssues = issueSnap?.docs.map((d) => d.data() as VillageIssueRecord);
       payload.scheduledNotifications = schedSnap?.docs.map(
         (d) => d.data() as ScheduledNotificationRecord
       );
@@ -2001,6 +2112,17 @@ export function subscribePublicCollections(
       callbacks.onNotificationPool(normalizeNotificationPool(data.settings.notificationPool.items));
     }
 
+    if (
+      Array.isArray(data.officialInstitutions) &&
+      (fromSql || data.officialInstitutions.length > 0) &&
+      callbacks.onOfficialInstitutions
+    ) {
+      callbacks.onOfficialInstitutions(data.officialInstitutions);
+    }
+    if (Array.isArray(data.surveys) && (fromSql || data.surveys.length > 0) && callbacks.onSurveys) {
+      callbacks.onSurveys(data.surveys);
+    }
+
     if (isAdmin) {
       if (Array.isArray(data.members) && callbacks.onMembers) {
         callbacks.onMembers(
@@ -2030,6 +2152,9 @@ export function subscribePublicCollections(
       }
       if (Array.isArray(data.reports) && callbacks.onReports) {
         callbacks.onReports(data.reports);
+      }
+      if (Array.isArray(data.villageIssues) && callbacks.onVillageIssues) {
+        callbacks.onVillageIssues(data.villageIssues);
       }
       if (Array.isArray(data.scheduledNotifications) && callbacks.onScheduledNotifications) {
         callbacks.onScheduledNotifications(data.scheduledNotifications);
@@ -2155,6 +2280,13 @@ export function subscribePublicCollections(
               callbacks.onVolunteers
             ) {
               callbacks.onVolunteers(ownCols.volunteers);
+            }
+            if (
+              Array.isArray(ownCols.villageIssues) &&
+              ownCols.villageIssues.length > 0 &&
+              callbacks.onVillageIssues
+            ) {
+              callbacks.onVillageIssues(ownCols.villageIssues);
             }
           }
         }

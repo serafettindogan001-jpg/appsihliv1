@@ -57,6 +57,8 @@ const PUBLIC_COLLECTIONS = new Set([
   'importantPhones',
   'cultureStories',
   'galleryPhotos',
+  'officialInstitutions',
+  'surveys',
 ]);
 
 const SUBMISSION_COLLECTIONS = new Set([
@@ -66,6 +68,7 @@ const SUBMISSION_COLLECTIONS = new Set([
   'aidRequests',
   'volunteers',
   'reports',
+  'villageIssues',
 ]);
 
 const ADMIN_COLLECTIONS = new Set([
@@ -170,20 +173,28 @@ function serializePost(row: typeof posts.$inferSelect) {
 
 function serializeNotification(row: typeof notifications.$inferSelect) {
   let targetServiceTab: ServicePanelTab | undefined;
-  if (row.targetTab === 'services' && row.id.startsWith('not-daily-')) {
+  if (row.targetTab === 'services') {
     const combined = `${row.title} ${row.detail}`;
-    if (row.id.endsWith('-1') || /kelime|sözcük|sözlük|lügat/i.test(combined)) {
-      targetServiceTab = 'dictionary';
-    } else if (/namaz|ezan|vakit/i.test(combined)) {
-      targetServiceTab = 'prayer';
-    } else if (/otobüs|dolmuş|ulaşım/i.test(combined)) {
-      targetServiceTab = 'transport';
-    } else if (/kültür|hikaye|türkü/i.test(combined)) {
-      targetServiceTab = 'culture';
-    } else if (/fotoğraf|galeri/i.test(combined)) {
-      targetServiceTab = 'gallery';
-    } else if (/gönüllü/i.test(combined)) {
-      targetServiceTab = 'volunteer';
+    if (row.id.startsWith('not-daily-')) {
+      if (row.id.endsWith('-1') || /kelime|sözcük|sözlük|lügat/i.test(combined)) {
+        targetServiceTab = 'dictionary';
+      } else if (/namaz|ezan|vakit/i.test(combined)) {
+        targetServiceTab = 'prayer';
+      } else if (/otobüs|dolmuş|ulaşım/i.test(combined)) {
+        targetServiceTab = 'transport';
+      } else if (/kültür|hikaye|türkü/i.test(combined)) {
+        targetServiceTab = 'culture';
+      } else if (/fotoğraf|galeri/i.test(combined)) {
+        targetServiceTab = 'gallery';
+      } else if (/gönüllü/i.test(combined)) {
+        targetServiceTab = 'volunteer';
+      }
+    } else if (/anket|oyla/i.test(combined) || row.id.startsWith('not-survey-')) {
+      targetServiceTab = 'surveys';
+    } else if (/sorun|resmi birime/i.test(combined) || row.id.startsWith('not-issue-')) {
+      targetServiceTab = 'village-issues';
+    } else if (/resmi kurum|kaymakam|belediye|valilik/i.test(combined)) {
+      targetServiceTab = 'officials';
     }
   }
   return {
@@ -246,11 +257,38 @@ const NEWEST_FIRST_COLLECTIONS = new Set([
 function sortCollectionGroup<
   T extends { docId: string; createdAt?: Date | null; updatedAt?: Date | null; data: Record<string, unknown> },
 >(colName: string, rows: T[]): Record<string, unknown>[] {
+  if (colName === 'officialInstitutions') {
+    return [...rows]
+      .sort((a, b) => {
+        const orderA = Number(a.data.order) || 9999;
+        const orderB = Number(b.data.order) || 9999;
+        if (orderA !== orderB) return orderA - orderB;
+        const aTime = a.createdAt instanceof Date ? a.createdAt.getTime() : 0;
+        const bTime = b.createdAt instanceof Date ? b.createdAt.getTime() : 0;
+        return aTime - bTime;
+      })
+      .map((r) => r.data);
+  }
+  if (colName === 'surveys') {
+    return [...rows]
+      .sort((a, b) => {
+        const tsA = Number(a.data.createdTimestamp) || (a.createdAt instanceof Date ? a.createdAt.getTime() : 0);
+        const tsB = Number(b.data.createdTimestamp) || (b.createdAt instanceof Date ? b.createdAt.getTime() : 0);
+        if (tsB !== tsA) return tsB - tsA;
+        return b.docId.localeCompare(a.docId);
+      })
+      .map((r) => r.data);
+  }
   if (!NEWEST_FIRST_COLLECTIONS.has(colName)) {
     return rows.map((r) => r.data);
   }
   return [...rows]
     .sort((a, b) => {
+      if (colName === 'adBanners') {
+        const aMain = a.data.isMainSponsor ? 1 : 0;
+        const bMain = b.data.isMainSponsor ? 1 : 0;
+        if (bMain !== aMain) return bMain - aMain;
+      }
       const aSeed = NEWEST_FIRST_COLLECTION_SEED_REGEX.exec(a.docId);
       const bSeed = NEWEST_FIRST_COLLECTION_SEED_REGEX.exec(b.docId);
       if (!aSeed && bSeed) return -1;
@@ -997,6 +1035,8 @@ async function startServer() {
           importantPhones: grouped.importantPhones || [],
           cultureStories: grouped.cultureStories || [],
           galleryPhotos: grouped.galleryPhotos || [],
+          officialInstitutions: grouped.officialInstitutions || [],
+          surveys: grouped.surveys || [],
           settings,
         });
       }
@@ -1083,6 +1123,8 @@ async function startServer() {
         importantPhones: grouped.importantPhones || [],
         cultureStories: grouped.cultureStories || [],
         galleryPhotos: grouped.galleryPhotos || [],
+        officialInstitutions: grouped.officialInstitutions || [],
+        surveys: grouped.surveys || [],
         settings,
       });
     } catch (error) {
@@ -1793,6 +1835,128 @@ async function startServer() {
     }
   });
 
+  app.post('/api/surveys/:id/vote', requireSession, async (req: AuthRequest, res) => {
+    try {
+      const surveyId = sanitizeId(req.params.id, 'survey');
+      const optionId = typeof req.body?.optionId === 'string' ? req.body.optionId.trim() : '';
+      if (!optionId) {
+        return res.status(400).json({ error: 'Lütfen bir anket seçeneği seçin.' });
+      }
+      const voterKey =
+        req.memberAuth?.authKey ||
+        req.memberAuth?.memberId ||
+        req.user?.uid ||
+        'anonymous';
+
+      const applyVoteToData = (
+        raw: Record<string, unknown>
+      ):
+        | { error: string; status: 400 | 404 | 409 }
+        | { updatedData: Record<string, unknown>; changed: boolean; unchanged?: boolean } => {
+        if (raw.status === 'closed') {
+          return { error: 'Bu anket oylamaya kapatılmıştır.', status: 400 };
+        }
+        const existingVoterKeys = Array.isArray(raw.voterKeys) ? raw.voterKeys.map(String) : [];
+        const prevChoices =
+          raw.voterChoices && typeof raw.voterChoices === 'object'
+            ? { ...(raw.voterChoices as Record<string, string>) }
+            : {};
+        const options = Array.isArray(raw.options)
+          ? (raw.options as Array<{ id: string; text: string; votes?: number }>)
+          : [];
+        if (!options.some((opt) => opt.id === optionId)) {
+          return { error: 'Seçilen seçenek ankette bulunamadı.', status: 404 as const };
+        }
+
+        const prevOptionId = prevChoices[voterKey];
+        if (prevOptionId && prevOptionId === optionId) {
+          return {
+            updatedData: { ...raw, id: surveyId },
+            changed: false,
+            unchanged: true,
+          };
+        }
+
+        const isSwitch = Boolean(prevOptionId && prevOptionId !== optionId);
+        const nextOptions = options.map((opt) => {
+          const currentVotes = Number(opt.votes) || 0;
+          if (opt.id === optionId) {
+            return { ...opt, votes: currentVotes + 1 };
+          }
+          if (isSwitch && opt.id === prevOptionId) {
+            return { ...opt, votes: Math.max(0, currentVotes - 1) };
+          }
+          return { ...opt, votes: currentVotes };
+        });
+
+        const nextVoterKeys = existingVoterKeys.includes(voterKey)
+          ? existingVoterKeys
+          : [...existingVoterKeys, voterKey];
+
+        const updatedData: Record<string, unknown> = {
+          ...raw,
+          id: surveyId,
+          options: nextOptions,
+          voterKeys: nextVoterKeys,
+          voterChoices: { ...prevChoices, [voterKey]: optionId },
+        };
+        return { updatedData, changed: isSwitch };
+      };
+
+      if (!isSqlConfigured) {
+        memoryStore.ensureSeeded();
+        const key = memoryStore.collectionKey('surveys', surveyId);
+        const existing = memoryStore.collectionItems.get(key);
+        if (!existing) {
+          return res.status(404).json({ error: 'Anket bulunamadı.' });
+        }
+        const result = applyVoteToData(existing.data);
+        if ('error' in result) {
+          return res.status(result.status).json({ error: result.error });
+        }
+        if (result.unchanged) {
+          return res.json({
+            ok: true,
+            survey: result.updatedData,
+            changed: false,
+            unchanged: true,
+          });
+        }
+        existing.data = result.updatedData;
+        existing.updatedAt = new Date();
+        return res.json({ ok: true, survey: result.updatedData, changed: result.changed });
+      }
+
+      const [existing] = await db
+        .select()
+        .from(collectionItems)
+        .where(and(eq(collectionItems.collection, 'surveys'), eq(collectionItems.docId, surveyId)));
+      if (!existing) {
+        return res.status(404).json({ error: 'Anket bulunamadı.' });
+      }
+      const result = applyVoteToData(existing.data);
+      if ('error' in result) {
+        return res.status(result.status).json({ error: result.error });
+      }
+      if (result.unchanged) {
+        return res.json({
+          ok: true,
+          survey: result.updatedData,
+          changed: false,
+          unchanged: true,
+        });
+      }
+      await db
+        .update(collectionItems)
+        .set({ data: result.updatedData, updatedAt: new Date() })
+        .where(eq(collectionItems.id, existing.id));
+      return res.json({ ok: true, survey: result.updatedData, changed: result.changed });
+    } catch (error) {
+      console.error('Survey vote failed:', error);
+      return res.status(500).json({ error: 'Oy kaydedilemedi.' });
+    }
+  });
+
   // Admin endpoints
   app.get('/api/admin/bootstrap', requireAdmin, async (_req: AuthRequest, res) => {
     try {
@@ -1868,6 +2032,9 @@ async function startServer() {
           volunteers: grouped.volunteers || [],
           reports: grouped.reports || [],
           scheduledNotifications: grouped.scheduledNotifications || [],
+          officialInstitutions: grouped.officialInstitutions || [],
+          surveys: grouped.surveys || [],
+          villageIssues: grouped.villageIssues || [],
           settings,
         });
       }
@@ -1934,6 +2101,9 @@ async function startServer() {
         volunteers: grouped.volunteers || [],
         reports: grouped.reports || [],
         scheduledNotifications: grouped.scheduledNotifications || [],
+        officialInstitutions: grouped.officialInstitutions || [],
+        surveys: grouped.surveys || [],
+        villageIssues: grouped.villageIssues || [],
         settings,
       });
     } catch (error) {

@@ -30,6 +30,9 @@ const VALID_SERVICE_TABS = new Set<ServicePanelTab>([
   'community',
   'daily',
   'culture',
+  'officials',
+  'surveys',
+  'village-issues',
 ]);
 
 let latestNavigateHandler: ((tab: NavTab, serviceTab?: ServicePanelTab) => void) | null = null;

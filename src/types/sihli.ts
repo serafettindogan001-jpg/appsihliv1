@@ -50,7 +50,10 @@ export type ServicePanelTab =
   | 'dictionary'
   | 'community'
   | 'daily'
-  | 'culture';
+  | 'culture'
+  | 'officials'
+  | 'surveys'
+  | 'village-issues';
 
 export type AnnouncementCategory = 'cenaze' | 'dugun' | 'etkinlik' | 'is';
 
@@ -336,6 +339,7 @@ export interface AdBannerItem {
   ctaLabel: string;
   slotLabel: string;
   tone: 'dark' | 'champagne' | 'light';
+  isMainSponsor?: boolean;
 }
 
 export interface PrayerTimeRow {
@@ -436,4 +440,54 @@ export interface AboutConfig {
   address: string;
   phone: string;
   sections: AboutSectionBlock[];
+}
+
+export interface OfficialInstitutionRecord {
+  id: string;
+  name: string;
+  logoImage?: string;
+  description: string;
+  officialName: string;
+  officialTitle: string;
+  location: string;
+  mapQuery?: string;
+  phone: string;
+  order?: number;
+}
+
+export interface SurveyOption {
+  id: string;
+  text: string;
+  votes: number;
+}
+
+export interface SurveyPollRecord {
+  id: string;
+  title: string;
+  description?: string;
+  options: SurveyOption[];
+  voterKeys?: string[];
+  voterChoices?: Record<string, string>;
+  status: 'active' | 'closed';
+  createdAt: string;
+  createdTimestamp?: number;
+  isPublic?: boolean;
+}
+
+export interface VillageIssueRecord {
+  id: string;
+  title: string;
+  category: string;
+  location: string;
+  description: string;
+  reporterName: string;
+  reporterPhone: string;
+  image?: string;
+  status: 'İnceleniyor' | 'Resmi Birime İletildi' | 'Çözüldü';
+  forwardedUnit?: string;
+  forwardedNote?: string;
+  forwardedAt?: string;
+  dateLabel: string;
+  replies?: FormReplyMessage[];
+  ownerAuthKey?: string;
 }

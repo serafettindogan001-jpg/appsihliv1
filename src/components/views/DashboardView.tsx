@@ -49,6 +49,7 @@ import {
   Shuffle,
   Smartphone,
   Sparkles,
+  Star,
   Sun,
   Tag,
   Ticket,
@@ -84,12 +85,15 @@ import type {
   MemberRecord,
   NavTab,
   NotificationPoolItem,
+  OfficialInstitutionRecord,
   OrderRecord,
   PromoSlide,
   ReportRecord,
   ScheduledNotificationRecord,
   SocialMediaConfig,
   StoreProduct,
+  SurveyPollRecord,
+  VillageIssueRecord,
   VolunteerApplication,
   YouTubeConfig,
 } from '../../types/sihli';
@@ -108,6 +112,7 @@ import {
   normalizeDailyNotificationConfig,
   parseBulkNotificationLines,
 } from '../../utils/dailyNotifications';
+import { sortOfficialInstitutions, sortSponsorsMainFirst } from '../../utils/text';
 import {
   ABB_405_OFFICIAL_URL,
   CULTURE_BANNER_IMAGE,
@@ -264,6 +269,31 @@ interface DashboardViewProps {
   onUpdateDailyNotificationConfig?: (next: DailyNotificationConfig) => Promise<boolean> | void;
   notificationPool?: NotificationPoolItem[];
   onUpdateNotificationPool?: (next: NotificationPoolItem[]) => Promise<boolean> | void;
+  officialInstitutions?: OfficialInstitutionRecord[];
+  onAddOfficialInstitution?: (item: Omit<OfficialInstitutionRecord, 'id'>) => Promise<boolean> | void;
+  onUpdateOfficialInstitution?: (item: OfficialInstitutionRecord) => Promise<boolean> | void;
+  onDeleteOfficialInstitution?: (id: string) => Promise<boolean> | void;
+  surveys?: SurveyPollRecord[];
+  onCreateSurvey?: (payload: {
+    title: string;
+    description?: string;
+    options: string[];
+    notifyMembers?: boolean;
+  }) => Promise<boolean> | void;
+  onToggleSurveyStatus?: (surveyId: string, nextStatus: 'active' | 'closed') => Promise<boolean> | void;
+  onDeleteSurvey?: (surveyId: string) => Promise<boolean> | void;
+  villageIssues?: VillageIssueRecord[];
+  onForwardVillageIssue?: (
+    issueId: string,
+    forwardedUnit: string,
+    forwardedNote?: string
+  ) => Promise<boolean> | void;
+  onUpdateVillageIssueStatus?: (
+    issueId: string,
+    status: VillageIssueRecord['status']
+  ) => Promise<boolean> | void;
+  onReplyVillageIssue?: (issueId: string, text: string) => void;
+  onDeleteVillageIssue?: (issueId: string) => Promise<boolean> | void;
   isFirebaseAdminVerified?: boolean;
   firebaseAdminEmail?: string | null;
   onVerifyFirebaseAdmin?: () => Promise<GoogleAuthAttemptResult | void> | void;
@@ -276,6 +306,8 @@ type DashboardSection =
   | 'announcements'
   | 'notifications'
   | 'notificationPool'
+  | 'surveys'
+  | 'officials'
   | 'orders'
   | 'store'
   | 'content'
@@ -292,6 +324,7 @@ type ApprovalSubTab =
   | 'contacts'
   | 'volunteers'
   | 'aid'
+  | 'villageIssues'
   | 'members'
   | 'community'
   | 'dictionary'
@@ -430,6 +463,19 @@ export function DashboardView({
   onUpdateDailyNotificationConfig,
   notificationPool = [],
   onUpdateNotificationPool,
+  officialInstitutions = [],
+  onAddOfficialInstitution,
+  onUpdateOfficialInstitution,
+  onDeleteOfficialInstitution,
+  surveys = [],
+  onCreateSurvey,
+  onToggleSurveyStatus,
+  onDeleteSurvey,
+  villageIssues = [],
+  onForwardVillageIssue,
+  onUpdateVillageIssueStatus,
+  onReplyVillageIssue,
+  onDeleteVillageIssue,
 }: DashboardViewProps) {
   const [section, setSection] = useState<DashboardSection>('overview');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -683,6 +729,29 @@ export function DashboardView({
   const [spSlotLabel, setSpSlotLabel] = useState('Sponsor Reklamı');
   const [spLogo, setSpLogo] = useState<string>(SIHLI_LOGO_IMAGE);
   const [spBackground, setSpBackground] = useState(CULTURE_BANNER_IMAGE);
+  const [spIsMainSponsor, setSpIsMainSponsor] = useState(false);
+
+  // Resmi Kurumlar editor state
+  const [editingOfficialId, setEditingOfficialId] = useState<string | null>(null);
+  const [officialOrder, setOfficialOrder] = useState<string>('1');
+  const [officialName, setOfficialName] = useState('');
+  const [officialDesc, setOfficialDesc] = useState('');
+  const [officialPersonName, setOfficialPersonName] = useState('');
+  const [officialPersonTitle, setOfficialPersonTitle] = useState('');
+  const [officialLocation, setOfficialLocation] = useState('');
+  const [officialPhone, setOfficialPhone] = useState('');
+  const [officialLogo, setOfficialLogo] = useState<string>(SIHLI_LOGO_IMAGE);
+
+  // Anket oluşturma form state
+  const [surveyTitle, setSurveyTitle] = useState('');
+  const [surveyDesc, setSurveyDesc] = useState('');
+  const [surveyOptions, setSurveyOptions] = useState<string[]>(['Evet', 'Hayır']);
+  const [surveyNotifyMembers, setSurveyNotifyMembers] = useState(true);
+
+  // Köyün Sorunları resmi birime iletme taslak state
+  const [issueForwardUnitMap, setIssueForwardUnitMap] = useState<Record<string, string>>({});
+  const [issueForwardCustomMap, setIssueForwardCustomMap] = useState<Record<string, string>>({});
+  const [issueForwardNoteMap, setIssueForwardNoteMap] = useState<Record<string, string>>({});
 
   // YouTube-adjacent Promo Banner slider editor state
   const promoFormRef = useRef<HTMLFormElement | null>(null);
@@ -741,6 +810,7 @@ export function DashboardView({
   const pendingGallery = galleryPhotos.filter((g) => g.approvalStatus === 'pending');
   const pendingPosts = posts.filter((p) => p.approvalStatus === 'pending');
   const openReports = reports.filter((r) => r.status === 'İnceleniyor');
+  const openVillageIssues = villageIssues.filter((v) => v.status === 'İnceleniyor');
   const totalCommentsCount = posts.reduce((sum, p) => sum + p.comments.length, 0);
 
   const totalPendingApprovals =
@@ -751,6 +821,7 @@ export function DashboardView({
     pendingContacts.length +
     pendingVolunteers.length +
     pendingAidRequests.length +
+    openVillageIssues.length +
     pendingPosts.length +
     pendingLugat.length +
     pendingGallery.length +
@@ -1712,6 +1783,7 @@ export function DashboardView({
     setSpSlotLabel('Sponsor Reklamı');
     setSpLogo(SIHLI_LOGO_IMAGE);
     setSpBackground(CULTURE_BANNER_IMAGE);
+    setSpIsMainSponsor(false);
   };
 
   const handleStartEditSponsor = (ad: AdBannerItem) => {
@@ -1725,6 +1797,7 @@ export function DashboardView({
     setSpSlotLabel(ad.slotLabel || 'Sponsor Reklamı');
     setSpLogo(ad.logoImage || SIHLI_LOGO_IMAGE);
     setSpBackground(ad.backgroundImage || CULTURE_BANNER_IMAGE);
+    setSpIsMainSponsor(Boolean(ad.isMainSponsor));
   };
 
   const handleAddSponsorSubmit = (e: FormEvent) => {
@@ -1742,7 +1815,8 @@ export function DashboardView({
       location: spLocation.trim() || 'Adana Merkez',
       mapQuery: spLocation.trim() || 'Adana',
       ctaLabel: 'Sponsor Sayfası',
-      slotLabel: spSlotLabel.trim() || 'Sponsor Reklamı',
+      slotLabel: spIsMainSponsor ? 'Ana Sponsor' : spSlotLabel.trim() || 'Sponsor Reklamı',
+      isMainSponsor: spIsMainSponsor,
       tone: 'dark',
     };
     if (editingSponsorId && onUpdateAdBanner) {
@@ -1751,6 +1825,72 @@ export function DashboardView({
       onAddAdBanner(payload);
     }
     resetSponsorForm();
+  };
+
+  const resetOfficialForm = () => {
+    setEditingOfficialId(null);
+    setOfficialOrder(String((officialInstitutions.length || 0) + 1));
+    setOfficialName('');
+    setOfficialDesc('');
+    setOfficialPersonName('');
+    setOfficialPersonTitle('');
+    setOfficialLocation('');
+    setOfficialPhone('');
+    setOfficialLogo(SIHLI_LOGO_IMAGE);
+  };
+
+  const handleStartEditOfficial = (inst: OfficialInstitutionRecord) => {
+    setEditingOfficialId(inst.id);
+    setOfficialOrder(String(inst.order || 1));
+    setOfficialName(inst.name);
+    setOfficialDesc(inst.description);
+    setOfficialPersonName(inst.officialName);
+    setOfficialPersonTitle(inst.officialTitle);
+    setOfficialLocation(inst.location);
+    setOfficialPhone(inst.phone);
+    setOfficialLogo(inst.logoImage || SIHLI_LOGO_IMAGE);
+  };
+
+  const handleOfficialSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!officialName.trim() || !officialPhone.trim()) return;
+    const parsedOrder = Math.max(1, Number.parseInt(officialOrder, 10) || officialInstitutions.length + 1);
+    const payload: Omit<OfficialInstitutionRecord, 'id'> = {
+      order: parsedOrder,
+      name: officialName.trim(),
+      logoImage: officialLogo || undefined,
+      description: officialDesc.trim() || `${officialName.trim()} resmi kurum iletişim ve görev bilgileri.`,
+      officialName: officialPersonName.trim() || 'Görevli Yetkili',
+      officialTitle: officialPersonTitle.trim() || 'Kurum Yetkilisi',
+      location: officialLocation.trim() || 'Pozantı / Adana',
+      phone: officialPhone.trim(),
+    };
+    if (editingOfficialId && onUpdateOfficialInstitution) {
+      await onUpdateOfficialInstitution({ ...payload, id: editingOfficialId });
+    } else if (onAddOfficialInstitution) {
+      await onAddOfficialInstitution(payload);
+    }
+    resetOfficialForm();
+  };
+
+  const handleCreateSurveySubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanedOptions = surveyOptions.map((o) => o.trim()).filter(Boolean);
+    if (!surveyTitle.trim() || cleanedOptions.length < 2) {
+      onNotify?.('Anket başlığı ve en az 2 geçerli seçenek giriniz.');
+      return;
+    }
+    const res = await onCreateSurvey?.({
+      title: surveyTitle.trim(),
+      description: surveyDesc.trim() || undefined,
+      options: cleanedOptions,
+      notifyMembers: surveyNotifyMembers,
+    });
+    if (res !== false) {
+      setSurveyTitle('');
+      setSurveyDesc('');
+      setSurveyOptions(['Evet', 'Hayır']);
+    }
   };
 
   const resetPromoForm = () => {
@@ -1814,6 +1954,8 @@ export function DashboardView({
     { id: 'announcements', label: 'Duyuru & İlanlar', shortLabel: 'İlanlar', icon: <Megaphone className="w-4 h-4" /> },
     { id: 'notifications', label: 'Bildirim Zamanlayıcı', shortLabel: 'Bildirimler', icon: <BellRing className="w-4 h-4" />, badge: pendingScheduledCount },
     { id: 'notificationPool', label: 'Bildirim Havuzu', shortLabel: 'Havuz', icon: <Layers className="w-4 h-4" />, badge: notificationPool.length },
+    { id: 'surveys', label: 'Anket Yönetimi', shortLabel: 'Anketler', icon: <BarChart3 className="w-4 h-4" />, badge: surveys.filter((s) => s.status === 'active').length },
+    { id: 'officials', label: 'Resmi Kurumlar', shortLabel: 'Kurumlar', icon: <Landmark className="w-4 h-4" />, badge: officialInstitutions.length },
     { id: 'orders', label: 'Sipariş Yönetimi', shortLabel: 'Sipariş', icon: <Package className="w-4 h-4" />, badge: pendingOrders.length },
     { id: 'store', label: 'Store & Ürün Yönetimi', shortLabel: 'Store', icon: <ShoppingBag className="w-4 h-4" /> },
     { id: 'content', label: 'Müzik, Sözlük, Galeri, Telefon & Hakkında', shortLabel: 'İçerik', icon: <BookOpen className="w-4 h-4" /> },
@@ -2143,6 +2285,20 @@ export function DashboardView({
                       setApprovalSubTab('contentReports');
                     }}
                   />
+                  <MissingItemTile
+                    title="Köyün Sorunları Bildirimleri"
+                    count={openVillageIssues.length}
+                    detail={
+                      openVillageIssues.length > 0
+                        ? 'Üyelerden gelen köy sorunları resmi birime yönlendirilmeyi bekliyor.'
+                        : 'Bekleyen yeni köy sorunu bildirimi yok.'
+                    }
+                    actionLabel="Sorunları İncele"
+                    onAction={() => {
+                      setSection('approvals');
+                      setApprovalSubTab('villageIssues');
+                    }}
+                  />
                 </div>
               </section>
 
@@ -2251,6 +2407,12 @@ export function DashboardView({
                   onClick={() => setApprovalSubTab('contentReports')}
                   label={`Şikayet & Rapor (${openReports.length})`}
                   icon={<Flag className="w-3.5 h-3.5" />}
+                />
+                <SubTabButton
+                  active={approvalSubTab === 'villageIssues'}
+                  onClick={() => setApprovalSubTab('villageIssues')}
+                  label={`Köyün Sorunları (${openVillageIssues.length})`}
+                  icon={<AlertTriangle className="w-3.5 h-3.5" />}
                 />
               </div>
 
@@ -3626,6 +3788,227 @@ export function DashboardView({
                         );
                       })}
                   </div>
+                </div>
+              )}
+
+              {/* Köyün Sorunları: Resmi Birime İletme & Takip */}
+              {approvalSubTab === 'villageIssues' && (
+                <div className="space-y-3">
+                  <div>
+                    <h2 className="font-display text-sm font-bold text-[#202124] dark:text-[#F3F4F6]">
+                      Üyelerden Gelen Köy Sorunları
+                    </h2>
+                    <p className="text-xs text-[#85858B] dark:text-[#A1A5B0]">
+                      Üyelerin dernek ekibine ilettiği sorunları inceleyin, ilgili resmi birime iletin ve durumu güncelleyin.
+                    </p>
+                  </div>
+
+                  {villageIssues.length === 0 ? (
+                    <div className="bg-white dark:bg-[#191B20] rounded-2xl border border-[#ECECEF] dark:border-[#2A2D36] p-8 text-center text-xs text-[#85858B] dark:text-[#A1A5B0]">
+                      Henüz üyelerden iletilmiş bir köy sorunu kaydı bulunmuyor.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {villageIssues.map((issue) => {
+                        const unitPresets = [
+                          ...sortOfficialInstitutions(officialInstitutions).map((o) => o.name),
+                          'Pozantı Orman İşletme Şefliği',
+                          'Toroslar EDAŞ Arıza Birimi',
+                          'ASKİ Su ve Kanalizasyon İdaresi',
+                        ];
+                        const selectedPreset =
+                          issueForwardUnitMap[issue.id] ?? issue.forwardedUnit ?? unitPresets[0] ?? 'Diğer';
+                        const isCustomUnit = selectedPreset === '__custom__';
+                        const customUnitVal = issueForwardCustomMap[issue.id] || '';
+                        const resolvedForwardUnit = isCustomUnit
+                          ? customUnitVal.trim()
+                          : selectedPreset.trim();
+                        const forwardNoteVal =
+                          issueForwardNoteMap[issue.id] ?? issue.forwardedNote ?? '';
+
+                        return (
+                          <div
+                            key={issue.id}
+                            className="bg-white dark:bg-[#191B20] rounded-2xl border border-[#ECECEF] dark:border-[#2A2D36] p-4 space-y-3"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="px-2 py-0.5 rounded-md bg-[#F7F7F5] dark:bg-[#111215] border border-[#ECECEF] dark:border-[#2A2D36] text-[10px] font-bold text-[#981F35] dark:text-[#E56B7F]">
+                                    {issue.category}
+                                  </span>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                      issue.status === 'Çözüldü'
+                                        ? 'bg-[#25865B]/12 text-[#25865B] dark:text-[#4ADE80]'
+                                        : issue.status === 'Resmi Birime İletildi'
+                                        ? 'bg-[#0284C7]/12 text-[#0284C7] dark:text-[#38BDF8]'
+                                        : 'bg-[#B45309]/12 text-[#B45309] dark:text-[#FBBF24]'
+                                    }`}
+                                  >
+                                    {issue.status}
+                                  </span>
+                                  <span className="text-[11px] text-[#85858B] dark:text-[#A1A5B0]">
+                                    {issue.dateLabel}
+                                  </span>
+                                </div>
+                                <h3 className="font-display text-sm font-bold text-[#202124] dark:text-[#F3F4F6]">
+                                  {issue.title}
+                                </h3>
+                                <p className="text-xs text-[#85858B] dark:text-[#A1A5B0]">
+                                  Bildiren: <strong className="text-[#202124] dark:text-[#F3F4F6]">{issue.reporterName}</strong> · {issue.reporterPhone} · Konum: {issue.location}
+                                </p>
+                              </div>
+                            </div>
+
+                            <p className="text-xs text-[#202124]/90 dark:text-[#E5E7EB] leading-relaxed bg-[#F7F7F5] dark:bg-[#111215] rounded-xl p-3 border border-[#ECECEF] dark:border-[#2A2D36]">
+                              {issue.description}
+                            </p>
+
+                            {issue.image && (
+                              <div className="rounded-xl overflow-hidden border border-[#ECECEF] dark:border-[#2A2D36] max-w-xs">
+                                <SafeImage
+                                  src={issue.image}
+                                  alt={issue.title}
+                                  className="w-full h-36 object-cover"
+                                />
+                              </div>
+                            )}
+
+                            {issue.forwardedUnit && (
+                              <div className="rounded-xl bg-[#0284C7]/8 border border-[#0284C7]/25 px-3 py-2 text-xs">
+                                <p className="font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                                  İletilen Resmi Birim: {issue.forwardedUnit}
+                                  {issue.forwardedAt ? ` (${issue.forwardedAt})` : ''}
+                                </p>
+                                {issue.forwardedNote && (
+                                  <p className="text-[#202124]/85 dark:text-[#E5E7EB] mt-0.5">
+                                    {issue.forwardedNote}
+                                  </p>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Resmi Birime İletme Paneli */}
+                            <div className="rounded-xl bg-[#F7F7F5] dark:bg-[#111215] border border-[#ECECEF] dark:border-[#2A2D36] p-3 space-y-2.5">
+                              <p className="text-[11px] font-bold text-[#202124] dark:text-[#F3F4F6]">
+                                Resmi Birime İlet / Durumu Güncelle
+                              </p>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <select
+                                  value={
+                                    unitPresets.includes(selectedPreset) || isCustomUnit
+                                      ? selectedPreset
+                                      : '__custom__'
+                                  }
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setIssueForwardUnitMap((prev) => ({ ...prev, [issue.id]: val }));
+                                  }}
+                                  className="min-h-[38px] rounded-xl bg-white dark:bg-[#191B20] border border-[#ECECEF] dark:border-[#2A2D36] px-3 text-xs text-[#202124] dark:text-[#F3F4F6]"
+                                >
+                                  {unitPresets.map((unit) => (
+                                    <option key={unit} value={unit}>
+                                      {unit}
+                                    </option>
+                                  ))}
+                                  <option value="__custom__">Diğer / Özel Resmi Birim Yaz...</option>
+                                </select>
+
+                                <input
+                                  type="text"
+                                  value={forwardNoteVal}
+                                  onChange={(e) =>
+                                    setIssueForwardNoteMap((prev) => ({
+                                      ...prev,
+                                      [issue.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="İletim veya çözüm notu (isteğe bağlı)"
+                                  className="min-h-[38px] rounded-xl bg-white dark:bg-[#191B20] border border-[#ECECEF] dark:border-[#2A2D36] px-3 text-xs text-[#202124] dark:text-[#F3F4F6]"
+                                />
+                              </div>
+
+                              {(isCustomUnit || (!unitPresets.includes(selectedPreset) && selectedPreset)) && (
+                                <input
+                                  type="text"
+                                  value={
+                                    isCustomUnit
+                                      ? customUnitVal
+                                      : issueForwardCustomMap[issue.id] ?? selectedPreset
+                                  }
+                                  onChange={(e) => {
+                                    setIssueForwardUnitMap((prev) => ({
+                                      ...prev,
+                                      [issue.id]: '__custom__',
+                                    }));
+                                    setIssueForwardCustomMap((prev) => ({
+                                      ...prev,
+                                      [issue.id]: e.target.value,
+                                    }));
+                                  }}
+                                  placeholder="Özel resmi birim adı (Örn: Karayolları Bölge Müdürlüğü)"
+                                  className="w-full min-h-[38px] rounded-xl bg-white dark:bg-[#191B20] border border-[#ECECEF] dark:border-[#2A2D36] px-3 text-xs text-[#202124] dark:text-[#F3F4F6]"
+                                />
+                              )}
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={!resolvedForwardUnit}
+                                  onClick={() =>
+                                    void onForwardVillageIssue?.(
+                                      issue.id,
+                                      resolvedForwardUnit,
+                                      forwardNoteVal.trim() || undefined
+                                    )
+                                  }
+                                  className="min-h-[36px] px-3 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                                >
+                                  <Send className="w-3.5 h-3.5" />
+                                  <span>Resmi Birime İlet</span>
+                                </button>
+                                {issue.status !== 'Çözüldü' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void onUpdateVillageIssueStatus?.(issue.id, 'Çözüldü')}
+                                    className="min-h-[36px] px-3 rounded-xl bg-[#25865B] hover:bg-[#1D6B48] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>Çözüldü İşaretle</span>
+                                  </button>
+                                )}
+                                {issue.status !== 'İnceleniyor' && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void onUpdateVillageIssueStatus?.(issue.id, 'İnceleniyor')
+                                    }
+                                    className="min-h-[36px] px-3 rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] text-xs font-semibold text-[#202124] dark:text-[#F3F4F6] cursor-pointer"
+                                  >
+                                    İncelemeye Al
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => void onDeleteVillageIssue?.(issue.id)}
+                                  className="min-h-[36px] px-3 rounded-xl border border-[#C9364B]/30 text-[#C9364B] hover:bg-[#C9364B]/10 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ml-auto"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Sil</span>
+                                </button>
+                              </div>
+                            </div>
+
+                            <AdminReplyThread
+                              replies={issue.replies}
+                              onSendReply={(text) => onReplyVillageIssue?.(issue.id, text)}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -5867,6 +6250,24 @@ export function DashboardView({
                   />
                 </div>
 
+                <label className="flex items-start gap-2.5 rounded-2xl border border-[#C4A46B]/50 bg-[#C4A46B]/10 p-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={spIsMainSponsor}
+                    onChange={(e) => setSpIsMainSponsor(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 accent-[#981F35]"
+                  />
+                  <div>
+                    <p className="text-xs font-bold text-[#202124] dark:text-[#F3F4F6] inline-flex items-center gap-1.5">
+                      <Star className="w-3.5 h-3.5 text-[#C4A46B] fill-[#C4A46B]" />
+                      <span>Ana Sponsor Olarak İşaretle</span>
+                    </p>
+                    <p className="text-[11px] text-[#5E5E64] dark:text-[#A1A5B0]">
+                      İşaretlendiğinde bu sponsor hem üye hem yönetici ekranlarında her zaman en üstte altın rozetle vurgulanır.
+                    </p>
+                  </div>
+                </label>
+
                 <button
                   type="submit"
                   className="min-h-[44px] px-5 rounded-xl bg-[#981F35] hover:bg-[#681525] text-white text-xs font-semibold cursor-pointer"
@@ -5875,12 +6276,16 @@ export function DashboardView({
                 </button>
               </form>
 
-              {/* Yayındaki Sponsorlar */}
+              {/* Yayındaki Sponsorlar (Ana Sponsor her zaman en üstte) */}
               <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {adBanners.map((ad) => (
+                {sortSponsorsMainFirst(adBanners).map((ad) => (
                   <div
                     key={ad.id}
-                    className="bg-white dark:bg-[#191B20] rounded-3xl border border-[#ECECEF] dark:border-[#2A2D36] overflow-hidden flex flex-col justify-between"
+                    className={`bg-white dark:bg-[#191B20] rounded-3xl overflow-hidden flex flex-col justify-between ${
+                      ad.isMainSponsor
+                        ? 'border-2 border-[#C4A46B]'
+                        : 'border border-[#ECECEF] dark:border-[#2A2D36]'
+                    }`}
                   >
                     <div className="relative h-32 w-full bg-[#1A1B1F]">
                       <SafeImage
@@ -5889,6 +6294,12 @@ export function DashboardView({
                         className="w-full h-full object-cover opacity-75"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+                      {ad.isMainSponsor && (
+                        <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#C4A46B] px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-[#1A1B1F]">
+                          <Star className="w-3 h-3 fill-[#1A1B1F]" />
+                          <span>ANA SPONSOR</span>
+                        </span>
+                      )}
                       <div className="absolute bottom-3 left-4 right-4 flex items-center gap-3">
                         {ad.logoImage && (
                           <div className="w-11 h-11 rounded-xl bg-white p-1 shrink-0 overflow-hidden">
@@ -5917,7 +6328,33 @@ export function DashboardView({
                           <span>{ad.contactInfo}</span>
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 mt-1">
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
+                        {onUpdateAdBanner && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateAdBanner({
+                                ...ad,
+                                isMainSponsor: !ad.isMainSponsor,
+                                slotLabel: !ad.isMainSponsor ? 'Ana Sponsor' : 'Sponsor Reklamı',
+                              })
+                            }
+                            className={`w-full min-h-[36px] rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                              ad.isMainSponsor
+                                ? 'border-[#C4A46B] bg-[#C4A46B]/12 text-[#8E6F36] dark:text-[#F3D799]'
+                                : 'border-[#ECECEF] dark:border-[#2A2D36] text-[#202124] dark:text-[#F3F4F6] hover:border-[#C4A46B]'
+                            }`}
+                          >
+                            <Star
+                              className={`w-3.5 h-3.5 ${
+                                ad.isMainSponsor ? 'fill-current text-[#C4A46B]' : 'text-[#C4A46B]'
+                              }`}
+                            />
+                            <span>
+                              {ad.isMainSponsor ? 'Ana Sponsor Etiketini Kaldır' : 'Ana Sponsor Yap'}
+                            </span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleStartEditSponsor(ad)}
@@ -8553,6 +8990,455 @@ export function DashboardView({
               </div>
             );
           })()}
+
+          {/* 11. ANKET YÖNETİMİ */}
+          {section === 'surveys' && (
+            <div className="space-y-6">
+              <form
+                onSubmit={handleCreateSurveySubmit}
+                className="bg-white dark:bg-[#191B20] rounded-3xl border border-[#ECECEF] dark:border-[#2A2D36] p-5 sm:p-6 space-y-4"
+              >
+                <div>
+                  <h2 className="font-display text-base font-bold text-[#202124] dark:text-[#F3F4F6]">
+                    Yeni Anket Oluştur
+                  </h2>
+                  <p className="text-xs text-[#85858B] dark:text-[#A1A5B0]">
+                    Üyelerin tek oy kullanabileceği oylamalar oluşturun. İsterseniz yayınlandığı anda tüm üyelere bildirim gönderilir.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#202124] dark:text-[#F3F4F6] mb-1">
+                    Anket Sorusu / Başlığı
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={surveyTitle}
+                    onChange={(e) => setSurveyTitle(e.target.value)}
+                    placeholder="Örn: Bu yılki Şıhlı Yayla Şenliği hangi ayda düzenlensin?"
+                    className="w-full min-h-[42px] rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] bg-[#F7F7F5] dark:bg-[#111215] px-3.5 text-sm text-[#202124] dark:text-[#F3F4F6] focus:outline-none focus:border-[#981F35]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#202124] dark:text-[#F3F4F6] mb-1">
+                    Açıklama (İsteğe Bağlı)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={surveyDesc}
+                    onChange={(e) => setSurveyDesc(e.target.value)}
+                    placeholder="Anket hakkında üyelere kısa bilgilendirme..."
+                    className="w-full rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] bg-[#F7F7F5] dark:bg-[#111215] p-3 text-sm text-[#202124] dark:text-[#F3F4F6] focus:outline-none focus:border-[#981F35] resize-none"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold text-[#202124] dark:text-[#F3F4F6]">
+                      Anket Seçenekleri (En Az 2)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setSurveyOptions((prev) => [...prev, ''])}
+                      className="min-h-[32px] px-2.5 rounded-lg border border-[#ECECEF] dark:border-[#2A2D36] text-xs font-semibold text-[#981F35] dark:text-[#E56B7F] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Seçenek Ekle</span>
+                    </button>
+                  </div>
+                  <div className="space-y-2">
+                    {surveyOptions.map((opt, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-[#85858B] w-6 text-center">
+                          {idx + 1}.
+                        </span>
+                        <input
+                          type="text"
+                          required
+                          value={opt}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSurveyOptions((prev) => prev.map((p, i) => (i === idx ? val : p)));
+                          }}
+                          placeholder={`Seçenek ${idx + 1}`}
+                          className="flex-1 min-h-[40px] rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] bg-[#F7F7F5] dark:bg-[#111215] px-3 text-sm text-[#202124] dark:text-[#F3F4F6] focus:outline-none focus:border-[#981F35]"
+                        />
+                        {surveyOptions.length > 2 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSurveyOptions((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            aria-label="Seçeneği sil"
+                            className="min-h-[38px] min-w-[38px] rounded-xl border border-[#C9364B]/30 text-[#C9364B] flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2.5 text-xs font-semibold text-[#202124] dark:text-[#F3F4F6] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={surveyNotifyMembers}
+                    onChange={(e) => setSurveyNotifyMembers(e.target.checked)}
+                    className="w-4 h-4 accent-[#981F35]"
+                  />
+                  <span>Tüm üyelere anket bildirimi gönder</span>
+                </label>
+
+                <button
+                  type="submit"
+                  className="min-h-[44px] px-5 rounded-xl bg-[#981F35] hover:bg-[#681525] text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <BarChart3 className="w-4 h-4" />
+                  <span>Anketi Yayınla</span>
+                </button>
+              </form>
+
+              <section className="space-y-3">
+                <h3 className="font-display text-sm font-bold text-[#202124] dark:text-[#F3F4F6]">
+                  Yayındaki ve Tamamlanan Anketler ({surveys.length})
+                </h3>
+                {surveys.length === 0 ? (
+                  <div className="bg-white dark:bg-[#191B20] rounded-2xl border border-[#ECECEF] dark:border-[#2A2D36] p-8 text-center text-xs text-[#85858B] dark:text-[#A1A5B0]">
+                    Henüz oluşturulmuş bir anket bulunmuyor.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {surveys.map((survey) => {
+                      const totalVotes = survey.options.reduce((sum, o) => sum + (o.votes || 0), 0);
+                      const isActive = survey.status === 'active';
+                      return (
+                        <div
+                          key={survey.id}
+                          className="bg-white dark:bg-[#191B20] rounded-3xl border border-[#ECECEF] dark:border-[#2A2D36] p-5 space-y-3 flex flex-col justify-between"
+                        >
+                          <div className="space-y-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2 mb-1">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                      isActive
+                                        ? 'bg-[#25865B]/12 text-[#25865B] dark:text-[#4ADE80]'
+                                        : 'bg-[#85858B]/15 text-[#5E5E64] dark:text-[#A1A5B0]'
+                                    }`}
+                                  >
+                                    {isActive ? 'Oylamaya Açık' : 'Tamamlandı'}
+                                  </span>
+                                  <span className="text-[11px] text-[#85858B] dark:text-[#A1A5B0]">
+                                    {totalVotes} Toplam Oy
+                                  </span>
+                                </div>
+                                <h4 className="font-display text-sm font-bold text-[#202124] dark:text-[#F3F4F6]">
+                                  {survey.title}
+                                </h4>
+                                {survey.description && (
+                                  <p className="text-xs text-[#5E5E64] dark:text-[#A1A5B0] mt-1">
+                                    {survey.description}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="space-y-2">
+                              {survey.options.map((opt) => {
+                                const pct =
+                                  totalVotes > 0 ? Math.round(((opt.votes || 0) / totalVotes) * 100) : 0;
+                                return (
+                                  <div
+                                    key={opt.id}
+                                    className="rounded-xl bg-[#F7F7F5] dark:bg-[#111215] border border-[#ECECEF] dark:border-[#2A2D36] p-2.5 space-y-1"
+                                  >
+                                    <div className="flex items-center justify-between gap-2 text-xs">
+                                      <span className="font-semibold text-[#202124] dark:text-[#F3F4F6]">
+                                        {opt.text}
+                                      </span>
+                                      <span className="font-mono text-[11px] font-bold text-[#981F35] dark:text-[#E56B7F] tabular-nums">
+                                        %{pct} ({opt.votes || 0})
+                                      </span>
+                                    </div>
+                                    <div className="h-1.5 w-full rounded-full bg-[#ECECEF] dark:bg-[#2A2D36] overflow-hidden">
+                                      <div
+                                        className="h-full bg-[#981F35] rounded-full transition-all duration-300"
+                                        style={{ width: `${pct}%` }}
+                                      />
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 pt-2 border-t border-[#ECECEF] dark:border-[#2A2D36]">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void onToggleSurveyStatus?.(survey.id, isActive ? 'closed' : 'active')
+                              }
+                              className="flex-1 min-h-[38px] rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] text-xs font-semibold text-[#202124] dark:text-[#F3F4F6] cursor-pointer"
+                            >
+                              {isActive ? 'Oylamayı Kapat' : 'Oylamayı Yeniden Aç'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void onDeleteSurvey?.(survey.id)}
+                              className="min-h-[38px] px-3.5 rounded-xl border border-[#C9364B]/30 text-[#C9364B] hover:bg-[#C9364B]/10 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Sil</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+
+          {/* 12. RESMİ KURUMLAR YÖNETİMİ */}
+          {section === 'officials' && (
+            <div className="space-y-6">
+              <form
+                onSubmit={handleOfficialSubmit}
+                className="bg-white dark:bg-[#191B20] rounded-3xl border border-[#ECECEF] dark:border-[#2A2D36] p-5 sm:p-6 space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-base font-bold text-[#202124] dark:text-[#F3F4F6]">
+                      {editingOfficialId ? 'Resmi Kurum Bilgilerini Düzenle' : 'Yeni Resmi Kurum Ekle'}
+                    </h2>
+                    <p className="text-xs text-[#85858B] dark:text-[#A1A5B0]">
+                      Üyeler ana ekranda logolu kurum listesini görür; tıkladıklarında burada tanımlanan logo, yetkili kişi, konum ve telefon açılır. Ekleme/düzenleme yalnızca yöneticilere açıktır.
+                    </p>
+                  </div>
+                  {editingOfficialId && (
+                    <button
+                      type="button"
+                      onClick={resetOfficialForm}
+                      className="min-h-[34px] px-3 rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] text-xs font-semibold text-[#85858B] cursor-pointer"
+                    >
+                      İptal Et
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#202124] dark:text-[#F3F4F6] mb-1">
+                      Liste Sırası
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={officialOrder}
+                      onChange={(e) => setOfficialOrder(e.target.value)}
+                      className="w-full min-h-[42px] rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] bg-[#F7F7F5] dark:bg-[#111215] px-3.5 text-sm text-[#202124] dark:text-[#F3F4F6] font-mono"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="block text-xs font-semibold text-[#202124] dark:text-[#F3F4F6] mb-1">
+                      Kurum Adı
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={officialName}
+                      onChange={(e) => setOfficialName(e.target.value)}
+                      placeholder="Örn: Pozantı Belediyesi"
+                      className="w-full min-h-[42px] rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] bg-[#F7F7F5] dark:bg-[#111215] px-3.5 text-sm text-[#202124] dark:text-[#F3F4F6]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#202124] dark:text-[#F3F4F6] mb-1">
+                      Görevli Kişi Adı Soyadı
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={officialPersonName}
+                      onChange={(e) => setOfficialPersonName(e.target.value)}
+                      placeholder="Örn: Ali Avan"
+                      className="w-full min-h-[42px] rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] bg-[#F7F7F5] dark:bg-[#111215] px-3.5 text-sm text-[#202124] dark:text-[#F3F4F6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#202124] dark:text-[#F3F4F6] mb-1">
+                      Görevi / Pozisyonu
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={officialPersonTitle}
+                      onChange={(e) => setOfficialPersonTitle(e.target.value)}
+                      placeholder="Örn: Belediye Başkanı"
+                      className="w-full min-h-[42px] rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] bg-[#F7F7F5] dark:bg-[#111215] px-3.5 text-sm text-[#202124] dark:text-[#F3F4F6]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#202124] dark:text-[#F3F4F6] mb-1">
+                      İletişim Telefonu
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={officialPhone}
+                      onChange={(e) => setOfficialPhone(e.target.value)}
+                      placeholder="0322 581 30 07"
+                      className="w-full min-h-[42px] rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] bg-[#F7F7F5] dark:bg-[#111215] px-3.5 text-sm text-[#202124] dark:text-[#F3F4F6] font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#202124] dark:text-[#F3F4F6] mb-1">
+                      Konum / Adres
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={officialLocation}
+                      onChange={(e) => setOfficialLocation(e.target.value)}
+                      placeholder="Cumhuriyet Mah. Pozantı / Adana"
+                      className="w-full min-h-[42px] rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] bg-[#F7F7F5] dark:bg-[#111215] px-3.5 text-sm text-[#202124] dark:text-[#F3F4F6]"
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-[#F7F7F5] dark:bg-[#111215] border border-[#ECECEF] dark:border-[#2A2D36] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#202124] dark:text-[#F3F4F6]">
+                      Kurum Logosu
+                    </span>
+                    {officialLogo && (
+                      <div className="w-11 h-11 rounded-lg bg-white border border-[#ECECEF] dark:border-[#2A2D36] p-1 overflow-hidden">
+                        <SafeImage
+                          src={officialLogo}
+                          alt="Kurum logosu önizleme"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <label className="min-h-[40px] w-full rounded-xl bg-white dark:bg-[#191B20] border border-dashed border-[#981F35]/40 text-xs font-semibold text-[#981F35] dark:text-[#E56B7F] flex items-center justify-center gap-2 cursor-pointer">
+                    <ImagePlus className="w-4 h-4" />
+                    <span>Kurum Logosu Yükle</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleSponsorImageUpload(e, setOfficialLogo)}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#202124] dark:text-[#F3F4F6] mb-1">
+                    Kurum Açıklaması
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={officialDesc}
+                    onChange={(e) => setOfficialDesc(e.target.value)}
+                    placeholder="Kurumun Şıhlı ve bölge halkına yönelik görev kapsamı..."
+                    className="w-full rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] bg-[#F7F7F5] dark:bg-[#111215] p-3 text-sm text-[#202124] dark:text-[#F3F4F6] resize-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="min-h-[44px] px-5 rounded-xl bg-[#981F35] hover:bg-[#681525] text-white text-xs font-semibold cursor-pointer"
+                >
+                  {editingOfficialId ? 'Resmi Kurumu Güncelle' : 'Resmi Kurumu Kaydet'}
+                </button>
+              </form>
+
+              <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {sortOfficialInstitutions(officialInstitutions).map((inst) => (
+                  <div
+                    key={inst.id}
+                    className="bg-white dark:bg-[#191B20] rounded-3xl border border-[#ECECEF] dark:border-[#2A2D36] p-4 space-y-3 flex flex-col justify-between"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center gap-3">
+                        {inst.logoImage ? (
+                          <div className="w-11 h-11 rounded-xl bg-white border border-[#ECECEF] dark:border-[#2A2D36] p-1 shrink-0 overflow-hidden shadow-xs flex items-center justify-center">
+                            <SafeImage
+                              src={inst.logoImage}
+                              alt={`${inst.name} logosu`}
+                              className="w-full h-full object-contain"
+                              fallbackTitle={inst.name[0]}
+                            />
+                          </div>
+                        ) : (
+                          <div className="w-11 h-11 rounded-xl bg-[#981F35]/10 dark:bg-[#981F35]/20 border border-[#981F35]/20 text-[#981F35] dark:text-[#E56B7F] flex items-center justify-center shrink-0">
+                            <Landmark className="w-5 h-5" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="font-display text-sm font-bold text-[#202124] dark:text-[#F3F4F6] leading-snug">
+                            {inst.name}
+                          </p>
+                          <p className="text-[11px] font-semibold text-[#981F35] dark:text-[#E56B7F]">
+                            {inst.officialName} · {inst.officialTitle}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="text-xs text-[#5E5E64] dark:text-[#A1A5B0] line-clamp-2">
+                        {inst.description}
+                      </p>
+                      <div className="pt-2 border-t border-[#ECECEF] dark:border-[#2A2D36] flex flex-wrap items-center justify-between gap-2 text-xs text-[#85858B] dark:text-[#A1A5B0]">
+                        <span className="inline-flex items-center gap-1 min-w-0">
+                          <MapPin className="w-3.5 h-3.5 text-[#981F35] dark:text-[#E56B7F] shrink-0" />
+                          <span>{inst.location}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-mono">
+                          <Phone className="w-3.5 h-3.5 text-[#981F35] dark:text-[#E56B7F]" />
+                          <span>{inst.phone}</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleStartEditOfficial(inst)}
+                        className="flex-1 min-h-[38px] rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] text-[#202124] dark:text-[#F3F4F6] hover:bg-[#F7F7F5] dark:hover:bg-[#23262E] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Düzenle</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (editingOfficialId === inst.id) resetOfficialForm();
+                          void onDeleteOfficialInstitution?.(inst.id);
+                        }}
+                        className="flex-1 min-h-[38px] rounded-xl border border-[#C9364B]/30 text-[#C9364B] hover:bg-[#C9364B]/10 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Sil</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </section>
+            </div>
+          )}
         </main>
       </div>
     </div>

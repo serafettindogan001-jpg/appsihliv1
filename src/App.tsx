@@ -19,10 +19,12 @@ import {
   INITIAL_LUGAT,
   INITIAL_MEMBERS,
   INITIAL_NOTIFICATIONS,
+  INITIAL_OFFICIAL_INSTITUTIONS,
   INITIAL_ORDERS,
   INITIAL_POSTS,
   INITIAL_PRODUCTS,
   INITIAL_PROMO_SLIDES,
+  INITIAL_SURVEYS,
   INITIAL_VOLUNTEER_AREAS,
   INITIAL_VOLUNTEERS,
   HERO_MOUNTAIN_IMAGE,
@@ -34,6 +36,8 @@ import {
   formatPersonName,
   getAnnouncementCategoryLabel,
   sortAnnouncementsNewestFirst,
+  sortOfficialInstitutions,
+  sortSponsorsMainFirst,
 } from './utils/text';
 import {
   findApprovedWeddingConflict,
@@ -63,6 +67,7 @@ import type {
   MemberRecord,
   NavTab,
   NotificationPoolItem,
+  OfficialInstitutionRecord,
   OrderRecord,
   PaymentMethod,
   PrayerLocationState,
@@ -72,7 +77,9 @@ import type {
   ServicePanelTab,
   SocialMediaConfig,
   StoreProduct,
+  SurveyPollRecord,
   UserSession,
+  VillageIssueRecord,
   VolunteerApplication,
   YouTubeConfig,
 } from './types/sihli';
@@ -133,6 +140,7 @@ import {
   updateOrderWithMirror,
   updatePostCommentsInFirestore,
   updatePostLikesInFirestore,
+  voteOnSurveyRemote,
 } from './services/sihliFirestore';
 import { SponsorDetailModal } from './components/modals/SponsorDetailModal';
 import { WelcomeSplashView } from './components/views/WelcomeSplashView';
@@ -316,18 +324,25 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved) as AdBannerItem[];
         if (Array.isArray(parsed)) {
-          return parsed.map((ad) => ({
-            ...ad,
-            logoImage: ad.logoImage ? resolveLocalAssetUrl(ad.logoImage) : undefined,
-            backgroundImage: resolveLocalAssetUrl(ad.backgroundImage, HERO_MOUNTAIN_IMAGE),
-          }));
+          return sortSponsorsMainFirst(
+            parsed.map((ad) => ({
+              ...ad,
+              logoImage: ad.logoImage ? resolveLocalAssetUrl(ad.logoImage) : undefined,
+              backgroundImage: resolveLocalAssetUrl(ad.backgroundImage, HERO_MOUNTAIN_IMAGE),
+            }))
+          );
         }
       }
     } catch {
       // Ignore storage errors
     }
-    return INITIAL_AD_BANNERS;
+    return sortSponsorsMainFirst(INITIAL_AD_BANNERS);
   });
+  const [officialInstitutions, setOfficialInstitutions] = useState<OfficialInstitutionRecord[]>(() =>
+    sortOfficialInstitutions(INITIAL_OFFICIAL_INSTITUTIONS)
+  );
+  const [surveys, setSurveys] = useState<SurveyPollRecord[]>(INITIAL_SURVEYS);
+  const [villageIssues, setVillageIssues] = useState<VillageIssueRecord[]>([]);
   const [posts, setPosts] = useState<CommunityPost[]>(INITIAL_POSTS);
   const [galleryPhotos, setGalleryPhotos] = useState<GalleryPhoto[]>(INITIAL_GALLERY_PHOTOS);
   const [lugatEntries, setLugatEntries] = useState<LugatEntry[]>(INITIAL_LUGAT);
@@ -1084,13 +1099,21 @@ export default function App() {
         setPromoSlides((prev) => dedupeState(prev, next));
       },
       onAdBanners: (items) => {
-        const next = items.map((ad) => ({
-          ...ad,
-          logoImage: ad.logoImage ? resolveLocalAssetUrl(ad.logoImage) : undefined,
-          backgroundImage: resolveLocalAssetUrl(ad.backgroundImage, HERO_MOUNTAIN_IMAGE),
-        }));
+        const next = sortSponsorsMainFirst(
+          items.map((ad) => ({
+            ...ad,
+            logoImage: ad.logoImage ? resolveLocalAssetUrl(ad.logoImage) : undefined,
+            backgroundImage: resolveLocalAssetUrl(ad.backgroundImage, HERO_MOUNTAIN_IMAGE),
+          }))
+        );
         setAdBanners((prev) => dedupeState(prev, next));
       },
+      onOfficialInstitutions: (items) => {
+        const sorted = sortOfficialInstitutions(items);
+        setOfficialInstitutions((prev) => dedupeState(prev, sorted));
+      },
+      onSurveys: (items) => setSurveys((prev) => dedupeState(prev, items)),
+      onVillageIssues: (items) => setVillageIssues((prev) => dedupeState(prev, items)),
       onBusSchedules: (items) => setBusSchedules((prev) => dedupeState(prev, items)),
       onDolmusStops: (items) => setDolmusStops((prev) => dedupeState(prev, items)),
       onBoardMembers: (items) => setBoardMembers((prev) => dedupeState(prev, items)),
@@ -2613,6 +2636,394 @@ export default function App() {
     [announcements, buildReplyEntry, members, showToast]
   );
 
+  // Resmi Kurumlar CRUD (Sadece Yönetici)
+  const handleAddOfficialInstitution = useCallback(
+    async (item: Omit<OfficialInstitutionRecord, 'id'>): Promise<boolean> => {
+      const prevItems = officialInstitutions;
+      const entry: OfficialInstitutionRecord = {
+        ...item,
+        id: `official-${Date.now()}`,
+      };
+      setOfficialInstitutions((prev) => sortOfficialInstitutions([...prev, entry]));
+      const res = await savePublicCatalogDoc(
+        'officialInstitutions',
+        entry.id,
+        entry as unknown as Record<string, unknown>
+      );
+      if (!res.ok) {
+        setOfficialInstitutions(prevItems);
+        reportSaveFailure(res);
+        return false;
+      }
+      showToast(`${entry.name} resmi kurumlara eklendi.`);
+      return true;
+    },
+    [officialInstitutions, reportSaveFailure, showToast]
+  );
+
+  const handleUpdateOfficialInstitution = useCallback(
+    async (updated: OfficialInstitutionRecord): Promise<boolean> => {
+      const prevItems = officialInstitutions;
+      setOfficialInstitutions((prev) =>
+        sortOfficialInstitutions(prev.map((o) => (o.id === updated.id ? updated : o)))
+      );
+      const res = await savePublicCatalogDoc(
+        'officialInstitutions',
+        updated.id,
+        updated as unknown as Record<string, unknown>
+      );
+      if (!res.ok) {
+        setOfficialInstitutions(prevItems);
+        reportSaveFailure(res);
+        return false;
+      }
+      showToast(`${updated.name} bilgileri güncellendi.`);
+      return true;
+    },
+    [officialInstitutions, reportSaveFailure, showToast]
+  );
+
+  const handleDeleteOfficialInstitution = useCallback(
+    async (id: string): Promise<boolean> => {
+      const prevItems = officialInstitutions;
+      setOfficialInstitutions((prev) => prev.filter((o) => o.id !== id));
+      const res = await deleteCollectionDoc('officialInstitutions', id);
+      if (!res.ok) {
+        setOfficialInstitutions(prevItems);
+        reportSaveFailure(res);
+        return false;
+      }
+      showToast('Resmi kurum kaydı silindi.');
+      return true;
+    },
+    [officialInstitutions, reportSaveFailure, showToast]
+  );
+
+  // Anketler (Admin Oluştur / Kapat / Sil & Üye Oy Kullan)
+  const handleCreateSurvey = useCallback(
+    async (payload: {
+      title: string;
+      description?: string;
+      options: string[];
+      notifyMembers?: boolean;
+    }): Promise<boolean> => {
+      const prevSurveys = surveys;
+      const surveyId = `srv-${Date.now()}`;
+      const entry: SurveyPollRecord = {
+        id: surveyId,
+        title: payload.title.trim(),
+        description: payload.description?.trim() || undefined,
+        options: payload.options.map((label, idx) => ({
+          id: `opt-${idx + 1}-${Date.now()}`,
+          text: label.trim(),
+          votes: 0,
+        })),
+        status: 'active',
+        createdAt: formatTurkishTimestamp(new Date()),
+        createdTimestamp: Date.now(),
+        isPublic: true,
+        voterKeys: [],
+        voterChoices: {},
+      };
+      setSurveys((prev) => [entry, ...prev]);
+      const res = await savePublicCatalogDoc(
+        'surveys',
+        entry.id,
+        entry as unknown as Record<string, unknown>
+      );
+      if (!res.ok) {
+        setSurveys(prevSurveys);
+        reportSaveFailure(res);
+        return false;
+      }
+      if (payload.notifyMembers) {
+        const notif: AppNotification = {
+          id: `not-srv-${Date.now()}`,
+          title: `Yeni Dernek Anketi: ${entry.title}`,
+          detail: 'Görüşünüz bizim için önemli. Anketler ekranından tek tıkla oyunuzu kullanabilirsiniz.',
+          timeLabel: 'Şimdi',
+          read: false,
+          targetTab: 'services',
+          targetServiceTab: 'surveys',
+          isBroadcast: true,
+        };
+        setNotifications((prev) => [notif, ...prev]);
+        void saveCollectionDoc('notifications', notif.id, notif as unknown as Record<string, unknown>);
+      }
+      showToast('Yeni anket yayınlandı.');
+      return true;
+    },
+    [reportSaveFailure, session?.fullName, showToast, surveys]
+  );
+
+  const handleToggleSurveyStatus = useCallback(
+    async (surveyId: string, nextStatus: 'active' | 'closed'): Promise<boolean> => {
+      const prevSurveys = surveys;
+      const target = surveys.find((s) => s.id === surveyId);
+      if (!target) return false;
+      const updated: SurveyPollRecord = { ...target, status: nextStatus };
+      setSurveys((prev) => prev.map((s) => (s.id === surveyId ? updated : s)));
+      const res = await savePublicCatalogDoc(
+        'surveys',
+        surveyId,
+        updated as unknown as Record<string, unknown>
+      );
+      if (!res.ok) {
+        setSurveys(prevSurveys);
+        reportSaveFailure(res);
+        return false;
+      }
+      showToast(nextStatus === 'closed' ? 'Anket oylamaya kapatıldı.' : 'Anket yeniden oylamaya açıldı.');
+      return true;
+    },
+    [reportSaveFailure, showToast, surveys]
+  );
+
+  const handleDeleteSurvey = useCallback(
+    async (surveyId: string): Promise<boolean> => {
+      const prevSurveys = surveys;
+      setSurveys((prev) => prev.filter((s) => s.id !== surveyId));
+      const res = await deleteCollectionDoc('surveys', surveyId);
+      if (!res.ok) {
+        setSurveys(prevSurveys);
+        reportSaveFailure(res);
+        return false;
+      }
+      showToast('Anket silindi.');
+      return true;
+    },
+    [reportSaveFailure, showToast, surveys]
+  );
+
+  const handleVoteSurvey = useCallback(
+    async (surveyId: string, optionId: string): Promise<boolean> => {
+      const voterKey = session?.authKey || session?.memberId || session?.phone || 'member-local';
+      const target = surveys.find((s) => s.id === surveyId);
+      if (!target) return false;
+      if (target.status === 'closed') {
+        showToast('Bu anket oylamaya kapatılmıştır.');
+        return false;
+      }
+      const prevChoices = target.voterChoices || {};
+      const prevOptionId = prevChoices[voterKey];
+      if (prevOptionId && prevOptionId === optionId) {
+        showToast('Zaten bu seçeneğe oy verdiniz.');
+        return false;
+      }
+      const isSwitch = Boolean(prevOptionId && prevOptionId !== optionId);
+      const prevSurveys = surveys;
+      const existingKeys = target.voterKeys || [];
+      const optimistic: SurveyPollRecord = {
+        ...target,
+        options: target.options.map((opt) => {
+          const votes = opt.votes || 0;
+          if (opt.id === optionId) return { ...opt, votes: votes + 1 };
+          if (isSwitch && opt.id === prevOptionId) return { ...opt, votes: Math.max(0, votes - 1) };
+          return opt;
+        }),
+        voterKeys: existingKeys.includes(voterKey) ? existingKeys : [...existingKeys, voterKey],
+        voterChoices: { ...prevChoices, [voterKey]: optionId },
+      };
+      setSurveys((prev) => prev.map((s) => (s.id === surveyId ? optimistic : s)));
+      const res = await voteOnSurveyRemote(surveyId, optionId, voterKey);
+      if (!res.ok) {
+        setSurveys(prevSurveys);
+        showToast(res.error || 'Oyunuz kaydedilemedi.');
+        return false;
+      }
+      if (res.survey) {
+        setSurveys((prev) => prev.map((s) => (s.id === surveyId ? res.survey! : s)));
+      }
+      if (res.unchanged) {
+        showToast('Zaten bu seçeneğe oy verdiniz.');
+      } else if (res.changed ?? isSwitch) {
+        showToast('Oyunuz yeni seçiminize göre güncellendi.');
+      } else {
+        showToast('Oyunuz kaydedildi. Katılımınız için teşekkürler!');
+      }
+      return true;
+    },
+    [session?.authKey, session?.memberId, session?.phone, showToast, surveys]
+  );
+
+  // Köyün Sorunlarını İlet (Üye -> Dernek Ekibi -> Resmi Birim)
+  const handleSubmitVillageIssue = useCallback(
+    async (payload: {
+      category: string;
+      location: string;
+      title: string;
+      description: string;
+      image?: string;
+    }): Promise<boolean> => {
+      const prevIssues = villageIssues;
+      const entry: VillageIssueRecord = {
+        id: `issue-${Date.now()}`,
+        reporterName: session?.fullName || 'Üye',
+        reporterPhone: session?.phone || '',
+        category: payload.category,
+        location: payload.location,
+        title: payload.title,
+        description: payload.description,
+        image: payload.image,
+        status: 'İnceleniyor',
+        dateLabel: formatTurkishTimestamp(new Date()),
+        ownerAuthKey: session?.authKey,
+      };
+      setVillageIssues((prev) => [entry, ...prev]);
+      const res = await saveCollectionDoc('villageIssues', entry.id, {
+        ...(entry as unknown as Record<string, unknown>),
+        ...(session?.authKey ? { ownerAuthKey: session.authKey } : {}),
+      });
+      if (!res.ok) {
+        setVillageIssues(prevIssues);
+        reportSaveFailure(res);
+        return false;
+      }
+      showToast('Sorun bildiriminiz dernek ekibine iletildi.');
+      return true;
+    },
+    [reportSaveFailure, session?.authKey, session?.fullName, session?.phone, showToast, villageIssues]
+  );
+
+  const handleForwardVillageIssue = useCallback(
+    async (issueId: string, forwardedUnit: string, forwardedNote?: string): Promise<boolean> => {
+      const prevIssues = villageIssues;
+      const target = villageIssues.find((v) => v.id === issueId);
+      if (!target) return false;
+      const updated: VillageIssueRecord = {
+        ...target,
+        status: 'Resmi Birime İletildi',
+        forwardedUnit: forwardedUnit.trim(),
+        forwardedNote: forwardedNote?.trim() || undefined,
+        forwardedAt: formatTurkishTimestamp(new Date()),
+      };
+      setVillageIssues((prev) => prev.map((v) => (v.id === issueId ? updated : v)));
+      const res = await saveCollectionDoc('villageIssues', issueId, {
+        ...(updated as unknown as Record<string, unknown>),
+      });
+      if (!res.ok) {
+        setVillageIssues(prevIssues);
+        reportSaveFailure(res);
+        return false;
+      }
+      if (target.reporterPhone) {
+        const notif: AppNotification = {
+          id: `not-issue-${Date.now()}`,
+          title: `Bildirdiğiniz Sorun İletildi: ${target.title}`,
+          detail: `Talebiniz "${updated.forwardedUnit}" birimine iletildi.${
+            updated.forwardedNote ? ` Not: ${updated.forwardedNote}` : ''
+          }`,
+          timeLabel: 'Şimdi',
+          read: false,
+          targetTab: 'services',
+          targetServiceTab: 'village-issues',
+          recipientPhone: target.reporterPhone,
+          isBroadcast: false,
+        };
+        setNotifications((prev) => [notif, ...prev]);
+        void saveCollectionDoc('notifications', notif.id, notif as unknown as Record<string, unknown>);
+      }
+      showToast(`Sorun "${updated.forwardedUnit}" birimine iletildi.`);
+      return true;
+    },
+    [reportSaveFailure, showToast, villageIssues]
+  );
+
+  const handleUpdateVillageIssueStatus = useCallback(
+    async (issueId: string, status: VillageIssueRecord['status']): Promise<boolean> => {
+      const prevIssues = villageIssues;
+      const target = villageIssues.find((v) => v.id === issueId);
+      if (!target) return false;
+      const updated: VillageIssueRecord = { ...target, status };
+      setVillageIssues((prev) => prev.map((v) => (v.id === issueId ? updated : v)));
+      const res = await saveCollectionDoc('villageIssues', issueId, {
+        ...(updated as unknown as Record<string, unknown>),
+      });
+      if (!res.ok) {
+        setVillageIssues(prevIssues);
+        reportSaveFailure(res);
+        return false;
+      }
+      if (status === 'Çözüldü' && target.reporterPhone) {
+        const notif: AppNotification = {
+          id: `not-issue-done-${Date.now()}`,
+          title: `Köy Sorunu Çözüldü: ${target.title}`,
+          detail: 'Bildirdiğiniz sorun dernek ekibi ve ilgili birimlerce çözüme kavuşturuldu.',
+          timeLabel: 'Şimdi',
+          read: false,
+          targetTab: 'services',
+          targetServiceTab: 'village-issues',
+          recipientPhone: target.reporterPhone,
+          isBroadcast: false,
+        };
+        setNotifications((prev) => [notif, ...prev]);
+        void saveCollectionDoc('notifications', notif.id, notif as unknown as Record<string, unknown>);
+      }
+      showToast(`Sorun durumu güncellendi: ${status}`);
+      return true;
+    },
+    [reportSaveFailure, showToast, villageIssues]
+  );
+
+  const handleDeleteVillageIssue = useCallback(
+    async (issueId: string): Promise<boolean> => {
+      const prevIssues = villageIssues;
+      setVillageIssues((prev) => prev.filter((v) => v.id !== issueId));
+      const res = await deleteCollectionDoc('villageIssues', issueId);
+      if (!res.ok) {
+        setVillageIssues(prevIssues);
+        reportSaveFailure(res);
+        return false;
+      }
+      showToast('Köy sorunu kaydı silindi.');
+      return true;
+    },
+    [reportSaveFailure, showToast, villageIssues]
+  );
+
+  const handleReplyVillageIssue = useCallback(
+    (issueId: string, text: string) => {
+      const cleaned = text.trim();
+      if (!cleaned) return;
+      const entry = buildReplyEntry(cleaned);
+      const target = villageIssues.find((v) => v.id === issueId);
+      const nextReplies = [...(target?.replies || []), entry];
+      setVillageIssues((prev) =>
+        prev.map((v) => (v.id === issueId ? { ...v, replies: nextReplies } : v))
+      );
+      if (target) {
+        void saveCollectionDoc('villageIssues', issueId, {
+          ...(target as unknown as Record<string, unknown>),
+          replies: nextReplies,
+          ...(target.ownerAuthKey || session?.authKey
+            ? { ownerAuthKey: target.ownerAuthKey || session?.authKey }
+            : {}),
+        });
+      }
+      if (entry.senderRole === 'admin' && target?.reporterPhone) {
+        const notif: AppNotification = {
+          id: `not-vrep-${Date.now()}`,
+          title: `Köy Sorunu Bildiriminize Yanıt: ${target.title}`,
+          detail: cleaned,
+          timeLabel: 'Şimdi',
+          read: false,
+          targetTab: 'services',
+          targetServiceTab: 'village-issues',
+          recipientPhone: target.reporterPhone,
+          isBroadcast: false,
+        };
+        setNotifications((prev) => [notif, ...prev]);
+        void saveCollectionDoc('notifications', notif.id, notif as unknown as Record<string, unknown>);
+      }
+      showToast(
+        entry.senderRole === 'admin'
+          ? 'Yanıtınız bildirim sahibine iletildi.'
+          : 'Yanıtınız dernek ekibine iletildi.'
+      );
+    },
+    [buildReplyEntry, session?.authKey, showToast, villageIssues]
+  );
+
   const handleUpdateSocialMedia = useCallback(
     async (next: SocialMediaConfig): Promise<boolean> => {
       const prevMedia = socialMedia;
@@ -3683,7 +4094,7 @@ export default function App() {
     async (ad: Omit<AdBannerItem, 'id'>) => {
       const prevAds = adBanners;
       const entry: AdBannerItem = { ...ad, id: `ad-${Date.now()}` };
-      setAdBanners((prev) => [entry, ...prev]);
+      setAdBanners((prev) => sortSponsorsMainFirst([entry, ...prev]));
       const res = await savePublicCatalogDoc(
         'adBanners',
         entry.id,
@@ -3702,7 +4113,9 @@ export default function App() {
   const handleUpdateAdBanner = useCallback(
     async (updated: AdBannerItem) => {
       const prevAds = adBanners;
-      setAdBanners((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+      setAdBanners((prev) =>
+        sortSponsorsMainFirst(prev.map((a) => (a.id === updated.id ? updated : a)))
+      );
       const res = await savePublicCatalogDoc(
         'adBanners',
         updated.id,
@@ -4146,10 +4559,15 @@ export default function App() {
             posts={posts}
             galleryPhotos={galleryPhotos}
             lugatEntries={lugatEntries}
+            dailyNotificationConfig={dailyNotificationConfig}
             cultureStories={cultureStories}
             aboutConfig={aboutConfig}
             boardMembers={boardMembers}
             importantPhones={importantPhones}
+            officialInstitutions={officialInstitutions}
+            surveys={surveys}
+            villageIssues={villageIssues}
+            memberAuthKey={session.authKey || session.memberId}
             prayerLocation={prayerLocation}
             onUpdatePrayerLocation={handleUpdatePrayerLocation}
             busSchedules={busSchedules}
@@ -4169,6 +4587,9 @@ export default function App() {
             onReplyVolunteer={handleReplyVolunteer}
             onReplyAidRequest={handleReplyAidRequest}
             onReplyAnnouncement={handleReplyAnnouncement}
+            onVoteSurvey={handleVoteSurvey}
+            onSubmitVillageIssue={handleSubmitVillageIssue}
+            onReplyVillageIssue={handleReplyVillageIssue}
             onToggleLike={handleToggleLike}
             onAddComment={handleAddComment}
             onEditComment={handleEditComment}
@@ -4397,6 +4818,19 @@ export default function App() {
             onUpdateDailyNotificationConfig={handleUpdateDailyNotificationConfig}
             notificationPool={notificationPool}
             onUpdateNotificationPool={handleUpdateNotificationPool}
+            officialInstitutions={officialInstitutions}
+            onAddOfficialInstitution={handleAddOfficialInstitution}
+            onUpdateOfficialInstitution={handleUpdateOfficialInstitution}
+            onDeleteOfficialInstitution={handleDeleteOfficialInstitution}
+            surveys={surveys}
+            onCreateSurvey={handleCreateSurvey}
+            onToggleSurveyStatus={handleToggleSurveyStatus}
+            onDeleteSurvey={handleDeleteSurvey}
+            villageIssues={villageIssues}
+            onForwardVillageIssue={handleForwardVillageIssue}
+            onUpdateVillageIssueStatus={handleUpdateVillageIssueStatus}
+            onReplyVillageIssue={handleReplyVillageIssue}
+            onDeleteVillageIssue={handleDeleteVillageIssue}
             isFirebaseAdminVerified={isFirebaseAdmin}
             firebaseAdminEmail={firebaseUser?.email}
             onVerifyFirebaseAdmin={handleVerifyFirebaseAdmin}

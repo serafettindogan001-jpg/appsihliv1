@@ -376,6 +376,38 @@ service cloud.firestore {
         data.approvalStatus in ['approved', 'pending', 'rejected'];
     }
 
+    function isValidVillageIssue(data, docId) {
+      return data.keys().hasAll(['id', 'title', 'category', 'location', 'description', 'reporterName', 'reporterPhone', 'status', 'dateLabel']) &&
+        data.keys().hasOnly(['id', 'title', 'category', 'location', 'description', 'reporterName', 'reporterPhone', 'image', 'status', 'forwardedUnit', 'forwardedNote', 'forwardedAt', 'dateLabel', 'replies', 'ownerAuthKey']) &&
+        data.id == docId &&
+        isBoundedStr(data.title, 1, 200) &&
+        isBoundedStr(data.category, 1, 120) &&
+        isBoundedStr(data.location, 1, 240) &&
+        isBoundedStr(data.description, 1, 3000) &&
+        isBoundedStr(data.reporterName, 1, 120) &&
+        isBoundedStr(data.reporterPhone, 5, 40) &&
+        isOptionalStr(data, 'image', 350000) &&
+        data.status in ['İnceleniyor', 'Resmi Birime İletildi', 'Çözüldü'] &&
+        isOptionalStr(data, 'forwardedUnit', 200) &&
+        isOptionalStr(data, 'forwardedNote', 2000) &&
+        isOptionalStr(data, 'forwardedAt', 80) &&
+        isBoundedStr(data.dateLabel, 1, 80) &&
+        (!('replies' in data) || isBoundedList(data.replies, 100)) &&
+        (!('ownerAuthKey' in data) || isValidHexKey(data.ownerAuthKey));
+    }
+
+    function isValidSurvey(data, docId) {
+      return data.keys().hasAll(['id', 'title', 'options', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'title', 'description', 'options', 'voterKeys', 'voterChoices', 'status', 'createdAt', 'createdTimestamp', 'isPublic']) &&
+        data.id == docId &&
+        isBoundedStr(data.title, 1, 300) &&
+        isOptionalStr(data, 'description', 1500) &&
+        isBoundedList(data.options, 20) &&
+        data.status in ['active', 'closed'] &&
+        isBoundedStr(data.createdAt, 1, 80) &&
+        (!('voterKeys' in data) || isBoundedList(data.voterKeys, 5000));
+    }
+
     // 1. Admin Grants
     match /admins/{uid} {
       allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
@@ -590,6 +622,31 @@ service cloud.firestore {
       allow list: if isAdmin() || existing().approvalStatus == 'approved';
       allow create: if isValidId(entryId) && isValidLugatEntry(incoming(), entryId) && (isAdmin() || incoming().approvalStatus == 'pending');
       allow update, delete: if isValidId(entryId) && isAdmin();
+    }
+
+    match /officialInstitutions/{institutionId} {
+      allow get: if isValidId(institutionId) && (isAdmin() || existing().isPublic == true);
+      allow list: if isAdmin() || existing().isPublic == true;
+      allow create, update, delete: if isValidId(institutionId) && isAdmin();
+    }
+
+    match /surveys/{surveyId} {
+      allow get: if isValidId(surveyId) && (isAdmin() || existing().isPublic == true);
+      allow list: if isAdmin() || existing().isPublic == true;
+      allow create, delete: if isValidId(surveyId) && isAdmin();
+      allow update: if isValidId(surveyId) && isValidSurvey(incoming(), surveyId) && (
+        isAdmin() || (
+          existing().status == 'active' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['options', 'voterKeys', 'voterChoices'])
+        )
+      );
+    }
+
+    match /villageIssues/{issueId} {
+      allow get: if isValidId(issueId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(issueId) && isValidVillageIssue(incoming(), issueId) && (isAdmin() || incoming().status == 'İnceleniyor');
+      allow update, delete: if isValidId(issueId) && isAdmin();
     }
 
     // 12. Notifications & App Settings

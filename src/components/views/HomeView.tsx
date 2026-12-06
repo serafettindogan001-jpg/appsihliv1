@@ -11,6 +11,7 @@ import {
   Clock,
   ExternalLink,
   Heart,
+  Landmark,
   MapPin,
   Megaphone,
   MessageCircle,
@@ -18,6 +19,7 @@ import {
   Play,
   RefreshCw,
   Sparkles,
+  Star,
   Users,
   Youtube,
 } from 'lucide-react';
@@ -36,7 +38,11 @@ import type {
 } from '../../types/sihli';
 import { HERO_MOUNTAIN_IMAGE, MEMBER_AVATAR_IMAGE } from '../../data/sihliData';
 import { getPrayerTimesForLocation } from '../../data/turkeyLocations';
-import { formatPersonName, sortAnnouncementsNewestFirst } from '../../utils/text';
+import {
+  formatPersonName,
+  sortAnnouncementsNewestFirst,
+  sortSponsorsMainFirst,
+} from '../../utils/text';
 import { resolveYouTubePreview } from '../../utils/youtube';
 import { AnnouncementCard } from '../announcements/AnnouncementCard';
 import {
@@ -158,6 +164,7 @@ export function HomeView({
   const channelButtonUrl =
     youtubeConfig.channelUrl.trim() || youtubeConfig.videoUrl.trim() || ytPreview.channelUrl;
   const formattedFirstName = formatPersonName(memberFirstName);
+  const sortedSponsors = sortSponsorsMainFirst(adBanners);
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -568,12 +575,17 @@ export function HomeView({
             title="Sözlük"
             subtitle="Yöresel Kelimeler & Deyimler"
             onClick={() => onNavigate('services', 'dictionary')}
-            className="col-span-2 sm:col-span-1 lg:col-span-2"
+          />
+          <ServiceShortcutCard
+            icon={<Landmark className="w-4 h-4 text-[#981F35] dark:text-[#E56B7F]" />}
+            title="Resmi Kurumlar"
+            subtitle="Belediye, Kaymakamlık & Valilik"
+            onClick={() => onNavigate('services', 'officials')}
           />
         </div>
       </section>
 
-      {/* 5. Sponsorlu Reklam Alanları (Fotoğraflı + Tıklanınca Sponsor Sayfası) */}
+      {/* 5. Sponsorlu Reklam Alanları (Ana Sponsor En Üstte) */}
       <section aria-labelledby="ad-spaces-heading" className="space-y-2.5">
         <div className="flex items-center justify-between">
           <h3 id="ad-spaces-heading" className="font-display text-sm sm:text-base font-bold text-[#202124] dark:text-[#F3F4F6]">
@@ -583,12 +595,16 @@ export function HomeView({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {adBanners.map((ad) => (
+          {sortedSponsors.map((ad) => (
             <button
               key={ad.id}
               type="button"
               onClick={() => onSelectSponsor(ad)}
-              className="group relative overflow-hidden rounded-2xl border border-[#ECECEF] dark:border-[#2A2D36] text-left bg-[#1A1B1F] text-white min-h-[155px] flex flex-col justify-between p-4 transition-all hover:border-[#981F35]/60 active:scale-[0.99] cursor-pointer"
+              className={`group relative overflow-hidden rounded-2xl text-left bg-[#1A1B1F] text-white min-h-[155px] flex flex-col justify-between p-4 transition-all active:scale-[0.99] cursor-pointer ${
+                ad.isMainSponsor
+                  ? 'border-2 border-[#C4A46B] shadow-md hover:border-[#E8CF9D]'
+                  : 'border border-[#ECECEF] dark:border-[#2A2D36] hover:border-[#981F35]/60'
+              }`}
             >
               {/* Background Image + Gradient Scrim */}
               <div className="absolute inset-0 pointer-events-none">
@@ -613,10 +629,18 @@ export function HomeView({
                     </div>
                   )}
                   <div className="min-w-0">
-                    <p className="text-[10px] font-semibold text-[#C4A46B] truncate">
-                      {ad.slotLabel} · {ad.sector}
-                    </p>
-                    <p className="font-display text-xs sm:text-sm font-bold text-white truncate">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {ad.isMainSponsor && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#C4A46B] text-[#1A1B1F] text-[9px] font-extrabold uppercase tracking-wider shrink-0">
+                          <Star className="w-2.5 h-2.5 fill-[#1A1B1F]" />
+                          <span>ANA SPONSOR</span>
+                        </span>
+                      )}
+                      <p className="text-[10px] font-semibold text-[#C4A46B] truncate">
+                        {ad.slotLabel} · {ad.sector}
+                      </p>
+                    </div>
+                    <p className="font-display text-xs sm:text-sm font-bold text-white truncate mt-0.5">
                       {ad.sponsorName}
                     </p>
                   </div>
@@ -846,12 +870,16 @@ export function HomeView({
         </div>
         <div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            {adBanners.map((sponsor) => (
+            {sortedSponsors.map((sponsor) => (
               <button
                 key={sponsor.id}
                 type="button"
                 onClick={() => onSelectSponsor(sponsor)}
-                className="text-left rounded-xl bg-[#F7F7F5] dark:bg-[#111215] hover:bg-[#ECECEF]/60 dark:hover:bg-[#23262E] border border-[#ECECEF] dark:border-[#2A2D36] px-3 py-2.5 flex items-center gap-2.5 transition-colors cursor-pointer"
+                className={`text-left rounded-xl px-3 py-2.5 flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  sponsor.isMainSponsor
+                    ? 'bg-[#C4A46B]/14 dark:bg-[#C4A46B]/18 border-2 border-[#C4A46B] hover:bg-[#C4A46B]/22'
+                    : 'bg-[#F7F7F5] dark:bg-[#111215] hover:bg-[#ECECEF]/60 dark:hover:bg-[#23262E] border border-[#ECECEF] dark:border-[#2A2D36]'
+                }`}
               >
                 {sponsor.logoImage ? (
                   <div className="w-8 h-8 rounded-lg bg-white border border-[#ECECEF] dark:border-[#2A2D36] p-1 shrink-0 overflow-hidden">
@@ -867,7 +895,13 @@ export function HomeView({
                     <Users className="w-4 h-4" />
                   </div>
                 )}
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
+                  {sponsor.isMainSponsor && (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#C4A46B] text-[#1A1B1F] text-[9px] font-extrabold uppercase tracking-wider mb-0.5">
+                      <Star className="w-2.5 h-2.5 fill-[#1A1B1F]" />
+                      <span>ANA SPONSOR</span>
+                    </span>
+                  )}
                   <span className="font-display text-xs font-bold text-[#202124] dark:text-[#F3F4F6] block break-words leading-snug">
                     {sponsor.sponsorName}
                   </span>

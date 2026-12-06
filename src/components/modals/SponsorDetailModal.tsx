@@ -1,4 +1,4 @@
-import { Briefcase, ExternalLink, MapPin, Phone, X } from 'lucide-react';
+import { Briefcase, ExternalLink, MapPin, Phone, Star, X } from 'lucide-react';
 import type { AdBannerItem } from '../../types/sihli';
 import { HERO_MOUNTAIN_IMAGE } from '../../data/sihliData';
 import { SafeImage } from '../ui/BrandMark';
@@ -25,7 +25,13 @@ export function SponsorDetailModal({ sponsor, onClose, onNotify }: SponsorDetail
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full sm:max-w-lg max-h-[88vh] bg-white dark:bg-[#191B20] rounded-t-3xl sm:rounded-3xl shadow-2xl border border-transparent dark:border-[#2A2D36] flex flex-col overflow-hidden">
+      <div
+        className={`w-full sm:max-w-lg max-h-[88vh] bg-white dark:bg-[#191B20] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden ${
+          sponsor.isMainSponsor
+            ? 'border-2 border-[#C4A46B]'
+            : 'border border-transparent dark:border-[#2A2D36]'
+        }`}
+      >
         {/* Background Cover Image */}
         <div className="relative h-44 sm:h-52 w-full bg-[#202124] shrink-0">
           <SafeImage
@@ -35,6 +41,13 @@ export function SponsorDetailModal({ sponsor, onClose, onNotify }: SponsorDetail
             fallbackTitle={sponsor.sponsorName}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/15" />
+
+          {sponsor.isMainSponsor && (
+            <span className="absolute top-3.5 left-4 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#C4A46B] text-[#1A1B1F] text-[10px] font-extrabold uppercase tracking-wider shadow-md">
+              <Star className="w-3 h-3 fill-[#1A1B1F]" />
+              <span>ANA SPONSOR</span>
+            </span>
+          )}
 
           <button
             type="button"
@@ -58,7 +71,7 @@ export function SponsorDetailModal({ sponsor, onClose, onNotify }: SponsorDetail
             )}
             <div className="min-w-0 text-white pb-0.5">
               <p className="text-[11px] font-semibold text-[#C4A46B] break-words">
-                {sponsor.slotLabel}
+                {sponsor.isMainSponsor ? 'Ana Sponsor' : sponsor.slotLabel}
               </p>
               <h2
                 id="sponsor-detail-title"

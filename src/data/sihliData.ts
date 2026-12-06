@@ -17,11 +17,13 @@ import type {
   JobApplicationRecord,
   LugatEntry,
   MemberRecord,
+  OfficialInstitutionRecord,
   OrderRecord,
   PrayerTimeRow,
   PromoSlide,
   SocialMediaConfig,
   StoreProduct,
+  SurveyPollRecord,
   VolunteerApplication,
   YouTubeConfig,
 } from '../types/sihli';
@@ -178,6 +180,7 @@ export const INITIAL_AD_BANNERS: AdBannerItem[] = [
     ctaLabel: 'Sponsor Sayfası',
     slotLabel: 'Ana Sponsor Reklamı',
     tone: 'dark',
+    isMainSponsor: true,
   },
   {
     id: 'ad-2',
@@ -1075,6 +1078,81 @@ export const CULTURE_STORIES: CultureStory[] = [
       'Her sonbahar mahalle kadınlarının bir avluda toplanmasıyla başlayan imece geleneği, dayanışmanın en sıcak örneğidir.',
       'Odun ateşinde pişen ekmekler önce yaşlılara ve ihtiyaç sahiplerine pay edilir.',
     ],
+  },
+];
+
+export const INITIAL_OFFICIAL_INSTITUTIONS: OfficialInstitutionRecord[] = [
+  {
+    id: 'off-pozanti-belediyesi',
+    name: 'Pozantı Belediyesi',
+    description:
+      'Şıhlı Köyü ve Pozantı ilçesi sınırları içindeki belediye hizmetleri, yol bakım, temizlik ve sosyal destek başvuruları için yetkili yerel yönetim kurumu.',
+    officialName: 'Belediye Başkanlığı Sekreterliği',
+    officialTitle: 'Halkla İlişkiler ve Başvuru Masası',
+    location: 'Kurtuluş Mah. Atatürk Cad. No: 12, Pozantı / Adana',
+    mapQuery: 'Pozanti Belediyesi Adana',
+    phone: '0322 581 30 15',
+    logoImage: '/assets/officials/pozanti_belediyesi.png',
+    order: 1,
+  },
+  {
+    id: 'off-pozanti-kaymakamligi',
+    name: 'Pozantı Kaymakamlığı',
+    description:
+      'İlçe mülki idare amirliği, Sosyal Yardımlaşma ve Dayanışma Vakfı ve köy muhtarlıkları koordinasyon birimi.',
+    officialName: 'Kaymakamlık Özel Kalem',
+    officialTitle: 'İlçe İdare ve Sosyal Destek Birimi',
+    location: 'Zafer Mah. Hükümet Konağı, Pozantı / Adana',
+    mapQuery: 'Pozanti Kaymakamligi Adana',
+    phone: '0322 581 30 01',
+    logoImage: '/assets/officials/pozanti_kaymakamligi.png',
+    order: 2,
+  },
+  {
+    id: 'off-adana-buyuksehir',
+    name: 'Adana Büyükşehir Belediyesi',
+    description:
+      'Adana il geneli ulaşım (405 otobüs hattı), ASKİ altyapı hizmetleri, kırsal kalkınma ve büyükşehir koordinasyon merkezi.',
+    officialName: 'Kırsal Hizmetler ve Ulaşım Masası',
+    officialTitle: 'Büyükşehir Çözüm Merkezi (ALO 153)',
+    location: 'Reşatbey Mah. Atatürk Cad. No: 1, Seyhan / Adana',
+    mapQuery: 'Adana Buyuksehir Belediyesi',
+    phone: '0322 455 35 00',
+    logoImage: '/assets/officials/adana_buyuksehir.png',
+    order: 3,
+  },
+  {
+    id: 'off-adana-valiligi',
+    name: 'Adana Valiliği',
+    description:
+      'Adana il geneli kamu kurumları koordinasyonu, açık kapı vatandaş başvuru merkezi ve acil durum yönetim birimi.',
+    officialName: 'Açık Kapı Başvuru Birimi',
+    officialTitle: 'İl İdare ve Vatandaş İlişkileri',
+    location: 'Döşeme Mah. Mehmet Nuri Sabuncu Blv., Seyhan / Adana',
+    mapQuery: 'Adana Valiligi',
+    phone: '0322 458 84 00',
+    logoImage: '/assets/officials/adana_valiligi.png',
+    order: 4,
+  },
+];
+
+export const INITIAL_SURVEYS: SurveyPollRecord[] = [
+  {
+    id: 'survey-1',
+    title: 'Bu yılki Şıhlı Yayla Şenliği hangi gün düzenlensin?',
+    description:
+      'Dernek üyelerimizin katılımıyla şenlik takvimini birlikte belirliyoruz. Oylama açıkken seçiminizi değiştirebilirsiniz.',
+    options: [
+      { id: 'opt-1', text: 'Haziran 2. Hafta Sonu (Cumartesi - Pazar)', votes: 14 },
+      { id: 'opt-2', text: 'Temmuz İlk Haftası Yayla Buluşması', votes: 9 },
+      { id: 'opt-3', text: 'Ağustos Bayram Tatili Dönemi', votes: 6 },
+    ],
+    voterKeys: [],
+    voterChoices: {},
+    status: 'active',
+    createdAt: 'Bugün',
+    createdTimestamp: 1796000000000,
+    isPublic: true,
   },
 ];
 

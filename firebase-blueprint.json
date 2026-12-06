@@ -311,6 +311,18 @@
       "schema": { "$ref": "#/entities/PublicDirectoryItem" },
       "description": "Local Sihli dialect dictionary entries."
     },
+    "/officialInstitutions/{institutionId}": {
+      "schema": { "$ref": "#/entities/PublicDirectoryItem" },
+      "description": "Official public institutions directory editable by administrators."
+    },
+    "/surveys/{surveyId}": {
+      "schema": { "$ref": "#/entities/PublicDirectoryItem" },
+      "description": "Community surveys and member polls."
+    },
+    "/villageIssues/{issueId}": {
+      "schema": { "$ref": "#/entities/SubmissionRecord" },
+      "description": "Village complaints and issues submitted by members for association follow-up and official forwarding."
+    },
     "/notifications/{notifId}": {
       "schema": { "$ref": "#/entities/NotificationItem" },
       "description": "Broadcast and admin notifications."

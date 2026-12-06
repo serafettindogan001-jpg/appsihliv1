@@ -1,4 +1,9 @@
-import type { AnnouncementCategory, AnnouncementItem } from '../types/sihli';
+import type {
+  AdBannerItem,
+  AnnouncementCategory,
+  AnnouncementItem,
+  OfficialInstitutionRecord,
+} from '../types/sihli';
 
 export function formatPersonName(value: string): string {
   return value
@@ -55,4 +60,23 @@ export function getAnnouncementRecencyScore(item: AnnouncementItem): number {
 
 export function sortAnnouncementsNewestFirst(items: AnnouncementItem[]): AnnouncementItem[] {
   return [...items].sort((a, b) => getAnnouncementRecencyScore(b) - getAnnouncementRecencyScore(a));
+}
+
+export function sortSponsorsMainFirst(banners: AdBannerItem[]): AdBannerItem[] {
+  return [...banners].sort((a, b) => {
+    const aMain = a.isMainSponsor ? 1 : 0;
+    const bMain = b.isMainSponsor ? 1 : 0;
+    return bMain - aMain;
+  });
+}
+
+export function sortOfficialInstitutions(
+  items: OfficialInstitutionRecord[]
+): OfficialInstitutionRecord[] {
+  return [...items].sort((a, b) => {
+    const orderA = typeof a.order === 'number' ? a.order : 9999;
+    const orderB = typeof b.order === 'number' ? b.order : 9999;
+    if (orderA !== orderB) return orderA - orderB;
+    return a.name.localeCompare(b.name, 'tr-TR');
+  });
 }
