@@ -486,7 +486,7 @@ export function parseBulkNotificationLines(
     defaultTargetTab?: NavTab;
   } = {}
 ): NotificationPoolItem[] {
-  const defaultTitle = (options.defaultTitle || '').trim() || 'Şıhlı Derneği';
+  const defaultTitle = (options.defaultTitle || '').trim() || 'ŞIHLI';
   const defaultTargetTab: NavTab = options.defaultTargetTab || 'home';
   const lines = rawText
     .split(/\r?\n/)

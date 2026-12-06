@@ -83,7 +83,7 @@ export async function ensureAndroidNotificationChannel(): Promise<void> {
   try {
     await LocalNotifications.createChannel({
       id: 'sihli-genel',
-      name: 'Şıhlı Derneği Bildirimleri',
+      name: 'ŞIHLI Bildirimleri',
       description: 'Duyurular, taziye, etkinlik ve üye bildirimleri (kilit ekranı aktif)',
       importance: 4, // HIGH importance -> heads-up & lock screen
       visibility: 1, // PUBLIC visibility -> visible on lock screen

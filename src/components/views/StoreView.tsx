@@ -82,7 +82,7 @@ export function StoreView({
               Şıhlı Koleksiyonu & Hediyelik Ürünler
             </h2>
             <p className="text-xs sm:text-sm text-[#85858B] dark:text-[#A1A5B0] leading-relaxed">
-              Her alışveriş doğrudan Şıhlı Yardımlaşma ve Dayanışma Derneği öğrenci burs ve köy projelerine katkı sağlar.
+              Her alışveriş doğrudan ŞIHLI öğrenci burs ve köy projelerine katkı sağlar.
             </p>
           </div>
 

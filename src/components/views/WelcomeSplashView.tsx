@@ -31,11 +31,11 @@ export function WelcomeSplashView({ onContinue }: WelcomeSplashViewProps) {
       <div />
 
       <div className="w-full max-w-sm flex flex-col items-center text-center space-y-6">
-        {/* Tam Oturan Dernek Kapak Logosu */}
+        {/* Tam Oturan Kapak Logosu */}
         <div className="w-40 h-40 sm:w-48 sm:h-48 rounded-[36px] bg-white shadow-lg border border-[#ECECEF] dark:border-[#2A2D36] overflow-hidden flex items-center justify-center p-2">
           <img
             src={SIHLI_LOGO_IMAGE}
-            alt="Şıhlı Yardımlaşma ve Dayanışma Derneği Logosu"
+            alt="ŞIHLI Logosu"
             className="w-full h-full object-contain"
           />
         </div>
@@ -45,10 +45,10 @@ export function WelcomeSplashView({ onContinue }: WelcomeSplashViewProps) {
             Hoş Geldiniz
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight text-[#202124] dark:text-[#F3F4F6]">
-            Şıhlı Yardımlaşma ve Dayanışma Derneği
+            ŞIHLI
           </h1>
           <p className="text-sm text-[#5E5E64] dark:text-[#A1A5B0] leading-relaxed">
-            Toroslar’ın yaylasından sıla ve gurbete uzanan gönül köprümüze hoş geldiniz. Duyurular, paylaşımlar ve dernek hizmetleri her an yanınızda.
+            Toroslar’ın yaylasından sıla ve gurbete uzanan gönül köprümüze hoş geldiniz. Duyurular, paylaşımlar ve topluluk hizmetleri her an yanınızda.
           </p>
         </div>
 

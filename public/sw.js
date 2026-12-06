@@ -79,7 +79,7 @@ async function checkDueScheduledInWorker() {
     const targetMs = Date.parse(item.scheduledForIso || '');
     if (item.status === 'Bekliyor' && Number.isFinite(targetMs) && targetMs <= now) {
       changed = true;
-      await self.registration.showNotification(item.title || 'Şıhlı Derneği', {
+      await self.registration.showNotification(item.title || 'ŞIHLI', {
         body: item.detail || '',
         icon: '/pwa-192x192.png',
         badge: '/pwa-badge-96x96.png',
@@ -168,7 +168,7 @@ async function checkWatchedMemberApproval() {
       await self.registration.showNotification('Üyeliğiniz Onaylandı!', {
         body: `${
           watched.memberName ? `${watched.memberName}, ` : ''
-        }Şıhlı Yardımlaşma ve Dayanışma Derneği üyeliğiniz yönetici tarafından onaylandı. Uygulamayı açarak giriş yapabilirsiniz.`,
+        }ŞIHLI üyeliğiniz yönetici tarafından onaylandı. Uygulamayı açarak giriş yapabilirsiniz.`,
         icon: '/pwa-192x192.png',
         badge: '/pwa-badge-96x96.png',
         tag: `sihli-member-approved-${watched.memberId}`,
@@ -230,7 +230,7 @@ async function checkDueDailyInWorker() {
         const deepUrl = item.targetServiceTab
           ? `/?tab=${encodeURIComponent(item.targetTab || 'services')}&serviceTab=${encodeURIComponent(item.targetServiceTab)}`
           : `/?tab=${encodeURIComponent(item.targetTab || 'home')}`;
-        await self.registration.showNotification(item.title || 'Şıhlı Derneği', {
+        await self.registration.showNotification(item.title || 'ŞIHLI', {
           body: item.detail || '',
           icon: '/pwa-192x192.png',
           badge: '/pwa-badge-96x96.png',
@@ -362,8 +362,8 @@ self.addEventListener('fetch', (event) => {
 // Background / Closed-App Web Push handler (Lock Screen + Notification Bar)
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'Şıhlı Yardımlaşma ve Dayanışma Derneği',
-    body: 'Yeni bir dernek duyurusu veya bildiriminiz var.',
+    title: 'ŞIHLI',
+    body: 'Yeni bir duyuru veya bildiriminiz var.',
     targetTab: 'announcements',
     tag: `sihli-push-${Date.now()}`,
   };
@@ -433,7 +433,7 @@ self.addEventListener('message', (event) => {
       ? `/?tab=${encodeURIComponent(data.targetTab || 'services')}&serviceTab=${encodeURIComponent(data.targetServiceTab)}`
       : `/?tab=${encodeURIComponent(data.targetTab || 'home')}`;
     event.waitUntil(
-      self.registration.showNotification(data.title || 'Şıhlı Derneği', {
+      self.registration.showNotification(data.title || 'ŞIHLI', {
         body: data.body || '',
         icon: '/pwa-192x192.png',
         badge: '/pwa-badge-96x96.png',

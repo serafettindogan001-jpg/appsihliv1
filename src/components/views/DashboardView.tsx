@@ -550,7 +550,7 @@ export function DashboardView({
   // Notification Pool (Bulk 50-60+ & Shuffled Auto-Delivery) State
   const [poolInputTab, setPoolInputTab] = useState<'bulk' | 'single'>('bulk');
   const [poolBulkText, setPoolBulkText] = useState('');
-  const [poolBulkDefaultTitle, setPoolBulkDefaultTitle] = useState('Şıhlı Derneği');
+  const [poolBulkDefaultTitle, setPoolBulkDefaultTitle] = useState('ŞIHLI');
   const [poolBulkTargetTab, setPoolBulkTargetTab] = useState<NavTab>('home');
   const [poolSingleTitle, setPoolSingleTitle] = useState('');
   const [poolSingleDetail, setPoolSingleDetail] = useState('');
@@ -1058,7 +1058,7 @@ export function DashboardView({
       category,
       price,
       description:
-        prodDesc.trim() || `${prodName.trim()} — Şıhlı Derneği resmi store ürünü.`,
+        prodDesc.trim() || `${prodName.trim()} — ŞIHLI resmi store ürünü.`,
       image: prodImg || undefined,
       accentTone: existing?.accentTone || 'bg-[#F5EBEB]',
       inStock: existing ? existing.inStock : true,
@@ -1225,7 +1225,7 @@ export function DashboardView({
     e.preventDefault();
     const nextAbout: AboutConfig = {
       ...aboutDraft,
-      title: aboutDraft.title.trim() || 'Şıhlı Yardımlaşma ve Dayanışma Derneği',
+      title: aboutDraft.title.trim() || 'ŞIHLI',
       description: aboutDraft.description.trim(),
       foundedLabel: aboutDraft.foundedLabel.trim() || 'Kuruluş: 2012',
       address: aboutDraft.address.trim(),
@@ -8038,7 +8038,7 @@ export function DashboardView({
                       if (perm === 'granted') {
                         await dispatchPhoneNotification({
                           id: `admin-test-${Date.now()}`,
-                          title: 'Şıhlı Derneği · Kilit Ekranı Testi',
+                          title: 'ŞIHLI · Kilit Ekranı Testi',
                           body: 'Bildirim sistemi aktif! Anlık ve zamanlanmış bildirimler bu cihaza ulaşacaktır.',
                           targetTab: 'announcements',
                         });
@@ -8635,7 +8635,7 @@ export function DashboardView({
                             type="text"
                             value={poolBulkDefaultTitle}
                             onChange={(e) => setPoolBulkDefaultTitle(e.target.value)}
-                            placeholder="Şıhlı Derneği"
+                            placeholder="ŞIHLI"
                             className="w-full min-h-[38px] rounded-xl border border-[#ECECEF] dark:border-[#2A2D36] bg-white dark:bg-[#191B20] px-3 text-xs text-[#202124] dark:text-[#F3F4F6]"
                           />
                         </div>
